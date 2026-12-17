@@ -18,6 +18,10 @@ const CFG = {
   reinicioMs: Number(process.env.REINICIO_HORAS || 24) * 3600e3,
   token: process.env.PAINEL_TOKEN || '',
   arquivo: process.env.ESTADO_ARQUIVO || path.join(__dirname, 'estado.json'),
+  ligado: (process.env.ROBO_LIGADO || 'sim') !== 'nao',       // chave geral: 'nao' = não responde ninguém
+  soNovos: process.env.SO_NUMEROS_NOVOS === '1',              // ignora contatos salvos e quem já conversava
+  janelaMs: Number(process.env.JANELA_APRENDER_MIN || 30) * 60e3, // tempo, após conectar, para aprender os contatos
+  listaContatos: process.env.CONTATOS_ARQUIVO || '/data/contatos.txt', // números extras a ignorar, um por linha
 };
 
 // ---------- estado por contato (persistido em JSON) ----------
@@ -38,6 +42,49 @@ const processados = new Set();     // evita responder 2x ao mesmo webhook
 function lembrar(set, id) { set.add(id); if (set.size > 2000) set.delete(set.values().next().value); }
 
 function log(...a) { console.log(new Date().toISOString(), ...a); }
+
+// ---------- só números novos ----------
+// "Conhecidos" = contatos que o WhatsApp sincroniza (os salvos na agenda) + quem já tinha conversa,
+// aprendidos nos primeiros minutos depois de conectar, + quem o Felipe responder pelo celular,
+// + números do arquivo contatos.txt. Robô nunca responde a um conhecido.
+const conhecidos = () => (estado._conhecidos ||= {});
+const so = (j) => String(j || '').split('@')[0].replace(/\D/g, '');
+function conhecer(...ids) { for (const j of ids) { const n = String(j || '').includes('@lid') ? String(j) : so(j); if (n) conhecidos()[n] = 1; } }
+const ehConhecido = (...ids) => ids.some((j) => j && (conhecidos()[String(j)] || conhecidos()[so(j)]));
+function lerListaContatos() {
+  try {
+    const linhas = fs.readFileSync(CFG.listaContatos, 'utf8').split(/\r?\n/);
+    let n = 0;
+    for (const l of linhas) { let d = l.replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; if (d.length >= 12) { conhecidos()[d] = 1; n++; } }
+    if (n) { salvar(); log('números da lista contatos.txt:', n); }
+  } catch { /* sem arquivo */ }
+}
+async function aprenderContatos() {
+  let novos = 0;
+  for (const rota of [`/chat/findContacts/${CFG.instancia}`, `/chat/findChats/${CFG.instancia}`]) {
+    try {
+      const lista = await evo('POST', rota, {});
+      for (const it of Array.isArray(lista) ? lista : []) {
+        const j = it.remoteJid || it.id || '';
+        if (!j || j.endsWith('@g.us') || j.includes('broadcast') || j.endsWith('@newsletter')) continue;
+        const antes = Object.keys(conhecidos()).length; conhecer(j); if (Object.keys(conhecidos()).length > antes) novos++;
+      }
+    } catch (e) { log('não consegui ler', rota, e.message); }
+  }
+  salvar();
+  log(`contatos aprendidos: +${novos} (total ${Object.keys(conhecidos()).length})`);
+}
+async function cicloAprender() {
+  if (!CFG.soNovos) return;
+  try {
+    const st = (await evo('GET', `/instance/connectionState/${CFG.instancia}`))?.instance?.state;
+    if (st === 'open') {
+      if (!estado._conectadoEm) { estado._conectadoEm = Date.now(); salvar(); log('conectado; aprendendo contatos por', CFG.janelaMs / 60e3, 'min'); }
+      if (Date.now() < estado._conectadoEm + CFG.janelaMs) await aprenderContatos();
+    }
+  } catch (e) { /* tenta no próximo ciclo */ }
+  if (!estado._conectadoEm || Date.now() < estado._conectadoEm + CFG.janelaMs) setTimeout(cicloAprender, 120e3);
+}
 
 function preencher(txt, vars) {
   return txt.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? `{${k}}`));
@@ -120,8 +167,16 @@ async function tratar(evento) {
   // Número para responder (Evolution 2.3 pode mandar @lid com o número real em remoteJidAlt/senderPn)
   const alvo = [key.remoteJidAlt, key.senderPn, jid].find((j) => j && j.endsWith('@s.whatsapp.net')) || jid;
   const numero = alvo.endsWith('@s.whatsapp.net') ? alvo.split('@')[0] : alvo;
-  const c = contato(numero);
   const agora = Date.now();
+
+  if (CFG.soNovos) {
+    if (key.fromMe) { if (!enviadosPeloBot.has(key.id)) { conhecer(numero, jid); salvar(); } return; }
+    const aprendendo = !estado._conectadoEm || agora < estado._conectadoEm + CFG.janelaMs;
+    if (ehConhecido(numero, jid)) return;
+    if (aprendendo) { conhecer(numero, jid); salvar(); return; } // chegou antes de terminar de aprender: trata como conhecido
+  }
+  if (!CFG.ligado) return;
+  const c = contato(numero);
 
   // Mensagem enviada por você (pelo celular) = atendimento humano: robô pausa nesse contato
   if (key.fromMe) {
@@ -199,6 +254,11 @@ http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname === '/health') return res.writeHead(200).end('ok');
+    if (url.pathname === '/conhecidos') {
+      if (!CFG.token || url.searchParams.get('token') !== CFG.token) return res.writeHead(401).end('token inválido');
+      const fim = estado._conectadoEm ? new Date(estado._conectadoEm + CFG.janelaMs).toISOString() : 'ainda não conectou';
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ligado: CFG.ligado, soNovos: CFG.soNovos, conhecidos: Object.keys(conhecidos()).length, aprendeAte: fim }));
+    }
     if (url.pathname === '/qr') {
       if (!CFG.token || url.searchParams.get('token') !== CFG.token) return res.writeHead(401).end('token inválido');
       let st = 'desconhecido', img = '';
@@ -210,8 +270,10 @@ http.createServer(async (req, res) => {
     res.writeHead(404).end('não encontrado');
   } catch (e) { log('erro http', e.message); if (!res.headersSent) res.writeHead(500).end('erro'); }
 }).listen(CFG.porta, () => {
-  log(`robô ouvindo na porta ${CFG.porta}`);
+  log(`robô ouvindo na porta ${CFG.porta}`, CFG.ligado ? '' : '(DESLIGADO: não responde ninguém)', CFG.soNovos ? '(só números novos)' : '');
   setTimeout(garantirInstancia, 3000);
+  lerListaContatos();
+  setTimeout(cicloAprender, 10e3);
 });
 
 module.exports = { intencao, textoDa };

@@ -13,6 +13,8 @@ services:
       INSTANCIA: consultoria
       WEBHOOK_URL: http://consultoria_bot:3000/webhook
       ESTADO_ARQUIVO: /data/estado.json
+      SO_NUMEROS_NOVOS: "1"            # ignora contatos salvos e quem já conversava
+      ROBO_LIGADO: ${ROBO_LIGADO:-nao}  # troque para sim no .env para o robô começar a responder
     ports:
       - "127.0.0.1:3001:3000"   # página do QR Code (só de dentro do servidor)
     volumes:

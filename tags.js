@@ -1,12 +1,12 @@
 // ======= TAGS DO SITE (Google Ads, GA4, Meta) — edite só aqui =======
 // Vale para a página inicial e para a anamnese. Campo vazio = desligado.
 var TAGS = {
-  // Google Ads (já ligado)
-  googleAds: 'AW-18020498759',
+  // Google Ads (conta Felipe Personal 625-679-2735)
+  googleAds: 'AW-18605103724',
   // Rótulos de conversão (Google Ads > Metas > Conversões > a conversão > Configurar tag).
-  // Formato: 'AW-18020498759/AbCdEfGhIjk'
-  conversaoWhatsapp: '',   // clique em qualquer botão de WhatsApp
-  conversaoAnamnese: '',   // envio da anamnese
+  // Formato: 'AW-18605103724/AbCdEfGhIjk'
+  conversaoWhatsapp: 'AW-18605103724/UO9JCJWz084dEOy0zadF',   // clique em qualquer botão de WhatsApp
+  conversaoAnamnese: 'AW-18605103724/-s1NCIDJzM4dEOy0zadF',   // envio da anamnese
   // Google Analytics 4 (Analytics > Administrador > Fluxos de dados > ID da métrica). Ex.: 'G-ABC123XYZ9'
   ga4: '',
   // Pixel do Meta (Gerenciador de Eventos). Ex.: '1234567890123456'

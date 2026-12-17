@@ -1,0 +1,30 @@
+# Só o robô, ligado a uma Evolution que já roda no servidor (rede evolution_default).
+# Não sobe nem reinicia a Evolution, o Postgres ou o Redis de lá.
+# Subir:  docker compose -p consultoria -f compose-compartilhado.yml up -d --build
+# Logs:   docker compose -p consultoria -f compose-compartilhado.yml logs -f bot
+services:
+  bot:
+    build: ./bot
+    container_name: consultoria_bot
+    restart: always
+    env_file: .env
+    environment:
+      EVOLUTION_URL: http://evolution-api:8080
+      INSTANCIA: consultoria
+      WEBHOOK_URL: http://consultoria_bot:3000/webhook
+      ESTADO_ARQUIVO: /data/estado.json
+      SO_NUMEROS_NOVOS: "1"            # ignora contatos salvos e quem já conversava
+      ROBO_LIGADO: ${ROBO_LIGADO:-nao}  # troque para sim no .env para o robô começar a responder
+    ports:
+      - "127.0.0.1:3001:3000"   # página do QR Code (só de dentro do servidor)
+    volumes:
+      - bot_data:/data
+    networks: [evolution]
+
+networks:
+  evolution:
+    name: evolution_default
+    external: true
+
+volumes:
+  bot_data:

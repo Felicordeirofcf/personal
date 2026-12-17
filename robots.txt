@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /anamnese/
+
+Sitemap: https://www.felipepersonal.com/sitemap.xml

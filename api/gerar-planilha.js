@@ -2,7 +2,7 @@
 // POST /api/gerar-planilha   (só para quem está logado como admin no painel)
 //
 // Variáveis de ambiente na Vercel (Project > Settings > Environment Variables):
-//   SUPABASE_URL, SUPABASE_ANON_KEY   -> as mesmas do aluno/config.js (confere se quem chama é admin)
+//   SUPABASE_URL, SUPABASE_ANON_KEY   -> opcionais; sem elas usa as públicas do aluno/config.js (confere se quem chama é admin)
 //   e UMA das chaves de IA:
 //   GEMINI_API_KEY     -> Google AI Studio (tem cota grátis; no plano grátis o Google usa os dados para melhorar produtos)
 //   ANTHROPIC_API_KEY  -> Claude (pago por uso, centavos por planilha)
@@ -76,8 +76,9 @@ function textoAluno(d) {
 }
 
 async function ehAdmin(token) {
-  const url = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-  const anon = process.env.SUPABASE_ANON_KEY || '';
+  // mesmas do aluno/config.js: URL e chave pública (a segurança fica no RLS e no is_admin)
+  const url = (process.env.SUPABASE_URL || 'https://tvuhconawpbvkgbcdldb.supabase.co').replace(/\/$/, '');
+  const anon = process.env.SUPABASE_ANON_KEY || 'sb_publishable_1YPMvgcYuXEvOEjoQWD4GA_fPM0OSdG';
   if (!url || !anon || !token) return false;
   const r = await fetch(`${url}/rest/v1/rpc/is_admin`, {
     method: 'POST',

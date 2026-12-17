@@ -3,75 +3,74 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Consultoria Online Felipe Ferreira | R$ 80/mês com acompanhamento diário</title>
-    <meta name="description" content="Consultoria online de treino por R$ 80/mês: série personalizada nova todo mês, vídeos de execução e acompanhamento diário pelo WhatsApp com profissional de Educação Física (CREF).">
+    <title>Consultoria Online Felipe Ferreira | 1º mês R$ 80 com acompanhamento diário</title>
+    <meta name="description" content="Consultoria online de treino com 1º mês por R$ 80 (depois R$ 150/mês): série personalizada nova todo mês, vídeos de execução e acompanhamento diário pelo WhatsApp com profissional de Educação Física (CREF).">
     <meta name="theme-color" content="#09090b">
 
     <!-- Prévia ao compartilhar no WhatsApp / Instagram -->
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://felipepersonal.com/">
-    <meta property="og:title" content="Consultoria Online · R$ 80/mês com acompanhamento diário">
+    <meta property="og:url" content="https://www.felipepersonal.com/">
+    <meta property="og:title" content="Consultoria Online · 1º mês R$ 80 com acompanhamento diário">
     <meta property="og:description" content="Série personalizada nova todo mês + acompanhamento diário no WhatsApp. Sem fidelidade.">
     <meta property="og:image" content="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop">
 
+    <meta property="og:site_name" content="Felipe Ferreira Personal">
+    <meta property="og:locale" content="pt_BR">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://www.felipepersonal.com/">
+    <!-- Google Search Console: cole aqui a tag de verificação, ex.:
+    <meta name="google-site-verification" content="CODIGO_DO_SEARCH_CONSOLE"> -->
+
     <link rel="icon" type="image/svg+xml" href="/avatar.svg">
+    <link rel="apple-touch-icon" href="/avatar.svg">
+
+    <!-- Dados estruturados para o Google -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "ProfessionalService",
+      "name": "Felipe Ferreira · Consultoria Online de Treino",
+      "url": "https://www.felipepersonal.com/",
+      "image": "https://www.felipepersonal.com/avatar.svg",
+      "telephone": "+55 21 98770-8652",
+      "areaServed": "BR",
+      "address": { "@type": "PostalAddress", "addressLocality": "Rio de Janeiro", "addressRegion": "RJ", "addressCountry": "BR" },
+      "founder": { "@type": "Person", "name": "Felipe Ferreira", "jobTitle": "Personal trainer, CREF 071550-G/RJ" },
+      "makesOffer": {
+        "@type": "Offer",
+        "name": "Consultoria online de treino",
+        "price": "80.00",
+        "priceCurrency": "BRL",
+        "description": "1º mês R$ 80, depois R$ 150/mês. Sem fidelidade."
+      }
+    }
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,800;0,900;1,800;1,900&display=swap" rel="stylesheet">
 
     <script>
-      // ======= CONFIGURAÇÃO — edite só aqui =======
+      // ======= CONFIGURAÇÃO DA PÁGINA — edite só aqui =======
+      // Tags (Google Ads, GA4, Meta) ficam em /tags.js
       var CONFIG = {
+        // WhatsApp dos botões de venda (atendido pelo robô)
         whatsapp: '5521987708652',
-        // Rótulo da conversão do Google Ads (Google Ads > Metas > Conversões).
-        // Formato: 'AW-18020498759/AbCdEfGhIjk'. Enquanto vazio, o clique só abre o WhatsApp.
-        adsConversao: '',
-        // ID do Pixel do Meta (Gerenciador de Eventos > Fontes de dados). Ex.: '1234567890123456'. Vazio = desligado.
-        metaPixel: '',
-        valor: 80.0
+        // WhatsApp do botão "Falar direto comigo". Se for o mesmo número do robô,
+        // a mensagem do botão faz o robô passar a conversa direto para você.
+        whatsappDireto: '5521987708652',
+        // Vídeo da área do aluno (gravação de tela, .mp4 na pasta do site). Ex.: '/app.mp4'. Vazio = mostra a tela de exemplo.
+        videoApp: ''
       };
     </script>
-
-    <!-- Meta Pixel (só carrega se CONFIG.metaPixel estiver preenchido) -->
+    <script src="/tags.js"></script>
     <script>
-      if (CONFIG.metaPixel) {
-        !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-        n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-        n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-        t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-        document,'script','https://connect.facebook.net/en_US/fbevents.js');
-        fbq('init', CONFIG.metaPixel);
-        fbq('track', 'PageView');
-      }
-    </script>
-
-    <!-- Google Ads -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=AW-18020498759"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-      gtag('config', 'AW-18020498759');
-
-      // Abre o WhatsApp SEMPRE, mesmo se o Google Ads estiver bloqueado ou lento.
-      function abrirWhats(mensagem) {
-        var url = 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(mensagem);
-        var foi = false;
-        function ir() { if (!foi) { foi = true; window.location.href = url; } }
-        try {
-          if (CONFIG.adsConversao) {
-            gtag('event', 'conversion', {
-              send_to: CONFIG.adsConversao,
-              value: CONFIG.valor,
-              currency: 'BRL',
-              event_callback: ir
-            });
-          }
-          gtag('event', 'generate_lead', { value: CONFIG.valor, currency: 'BRL' });
-          if (window.fbq) fbq('track', 'Contact', { value: CONFIG.valor, currency: 'BRL' });
-        } catch (e) {}
-        setTimeout(ir, CONFIG.adsConversao ? 800 : 0);
+      // Abre o WhatsApp SEMPRE, mesmo se as tags estiverem bloqueadas ou lentas.
+      function abrirWhats(mensagem, direto) {
+        var numero = direto ? CONFIG.whatsappDireto : CONFIG.whatsapp;
+        var url = 'https://wa.me/' + numero + '?text=' + encodeURIComponent(mensagem);
+        var ir = function () { window.location.href = url; };
+        if (window.registrarLead) registrarLead('whatsapp', direto ? 'direto' : 'venda', ir); else ir();
         return false;
       }
     </script>
@@ -132,13 +131,13 @@
 
             <div class="mt-10 inline-flex flex-col items-center">
                 <div class="bg-orange-600 text-white font-black italic px-6 py-2 rounded-lg -rotate-2 shadow-xl">
-                    <span class="text-4xl md:text-6xl">R$ 80</span><span class="text-xl md:text-2xl">/mês</span>
+                    <span class="text-xl md:text-2xl">1º mês </span><span class="text-4xl md:text-6xl">R$ 80</span>
                 </div>
-                <span class="mt-3 text-sm text-zinc-400 font-semibold">menos de <strong class="text-white">R$ 2,70 por dia</strong></span>
+                <span class="mt-3 text-sm text-zinc-400 font-semibold">depois <strong class="text-white">R$ 150/mês</strong> · sem fidelidade</span>
             </div>
 
             <div class="mt-10 flex flex-col items-center">
-                <a href="#" onclick="return abrirWhats('Oi Felipe! Quero começar a consultoria mensal de R$ 80 com acompanhamento diário.');"
+                <a href="#" onclick="return abrirWhats('Oi Felipe! Quero começar a consultoria com o 1º mês de R$ 80.');"
                    class="group relative inline-flex items-center justify-center gap-3 bg-green-500 hover:bg-green-400 text-zinc-950 text-xl md:text-2xl font-black py-5 px-10 md:px-16 rounded-2xl shadow-[0_0_40px_rgba(34,197,94,0.4)] transition-all duration-300 hover:scale-105 uppercase italic">
                     Quero começar agora
                 </a>
@@ -271,6 +270,51 @@
   </g>
 </svg>
             </div>
+
+            <!-- APP + ANAMNESE, LADO A LADO -->
+            <div class="mt-8 grid md:grid-cols-2 gap-6 text-left items-stretch">
+
+                <!-- Vídeo do app -->
+                <div class="glass-card rounded-[28px] p-6 md:p-8 flex flex-col">
+                    <span class="text-orange-400 text-xs font-bold uppercase tracking-widest">Área do aluno</span>
+                    <h3 class="text-2xl font-black uppercase italic text-white mt-1 mb-2">Seu treino no celular</h3>
+                    <p class="text-zinc-400 text-sm leading-relaxed mb-6">Abra o link, adicione à tela inicial e veja o treino do dia com os vídeos de cada exercício. Sem baixar aplicativo.</p>
+                    <div class="flex-1 flex items-center justify-center">
+                        <div class="relative w-[220px] aspect-[9/19] rounded-[34px] border-[6px] border-zinc-800 bg-zinc-950 shadow-2xl overflow-hidden">
+                            <div class="absolute top-2 left-1/2 -translate-x-1/2 w-16 h-4 rounded-full bg-zinc-800 z-10"></div>
+                            <video id="videoApp" class="hidden w-full h-full object-cover" playsinline muted loop controls preload="metadata"></video>
+                            <div id="mockApp" class="w-full h-full flex flex-col px-4 pt-9 pb-4 text-[11px]">
+                                <p class="text-zinc-500 font-semibold">Olá! Treino de hoje</p>
+                                <p class="text-white font-black italic uppercase text-base leading-tight mb-3">Treino A · Pernas</p>
+                                <div class="space-y-2">
+                                    <div class="flex items-center gap-2 bg-zinc-900 rounded-xl p-2"><span class="w-5 h-5 rounded-full bg-green-500 text-zinc-950 font-black flex items-center justify-center">✓</span><span class="text-zinc-200 font-semibold flex-1">Agachamento</span><span class="text-zinc-500">4x10</span></div>
+                                    <div class="flex items-center gap-2 bg-zinc-900 rounded-xl p-2"><span class="w-5 h-5 rounded-full bg-green-500 text-zinc-950 font-black flex items-center justify-center">✓</span><span class="text-zinc-200 font-semibold flex-1">Leg press</span><span class="text-zinc-500">3x12</span></div>
+                                    <div class="flex items-center gap-2 bg-zinc-900 rounded-xl p-2 border border-orange-500/50"><span class="w-5 h-5 rounded-full border-2 border-orange-500"></span><span class="text-zinc-200 font-semibold flex-1">Afundo</span><span class="text-zinc-500">3x10</span></div>
+                                    <div class="flex items-center gap-2 bg-zinc-900 rounded-xl p-2"><span class="w-5 h-5 rounded-full border-2 border-zinc-700"></span><span class="text-zinc-400 font-semibold flex-1">Panturrilha</span><span class="text-zinc-500">4x15</span></div>
+                                </div>
+                                <div class="mt-auto bg-orange-600 rounded-xl p-2 text-center text-white font-black uppercase italic">▶ Ver vídeo do afundo</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Anamnese -->
+                <div class="glass-card rounded-[28px] p-6 md:p-8 flex flex-col">
+                    <span class="text-orange-400 text-xs font-bold uppercase tracking-widest">Antes de começar</span>
+                    <h3 class="text-2xl font-black uppercase italic text-white mt-1 mb-2">Anamnese completa</h3>
+                    <p class="text-zinc-400 text-sm leading-relaxed mb-6">Sua série começa por aqui. São uns 3 minutos e eu leio cada resposta antes de montar o seu treino.</p>
+                    <ul class="space-y-3 text-sm text-zinc-300">
+                        <li class="flex gap-3"><span class="text-orange-500 font-black">✓</span><span><strong class="text-white">Sobre você:</strong> idade, peso, altura e rotina de trabalho.</span></li>
+                        <li class="flex gap-3"><span class="text-orange-500 font-black">✓</span><span><strong class="text-white">Objetivo e treino:</strong> meta, nível, onde treina, dias e horário.</span></li>
+                        <li class="flex gap-3"><span class="text-orange-500 font-black">✓</span><span><strong class="text-white">Saúde (PAR-Q):</strong> 7 perguntas padrão de prontidão para atividade física.</span></li>
+                        <li class="flex gap-3"><span class="text-orange-500 font-black">✓</span><span><strong class="text-white">Dores e lesões:</strong> cirurgias, limitações e medicamentos de uso contínuo.</span></li>
+                    </ul>
+                    <div class="mt-auto pt-8">
+                        <a href="/anamnese/" class="flex items-center justify-center gap-2 w-full bg-white hover:bg-zinc-200 text-zinc-950 font-black uppercase italic py-4 rounded-2xl transition">Preencher minha anamnese</a>
+                        <p class="text-xs text-zinc-500 text-center mt-3">As respostas chegam direto no meu WhatsApp.</p>
+                    </div>
+                </div>
+            </div>
         </div>
     </section>
 
@@ -278,7 +322,7 @@
     <section class="py-24 px-6 bg-zinc-950">
         <div class="max-w-5xl mx-auto">
             <h2 class="text-center text-3xl md:text-5xl font-black mb-4 uppercase italic">
-                O que você tem por <span class="text-gradient">R$ 80/mês</span>
+                O que você tem na <span class="text-gradient">consultoria</span>
             </h2>
             <p class="text-center text-zinc-400 mb-16 max-w-2xl mx-auto">Não é uma planilha pronta que você recebe e fica sozinho. É acompanhamento de verdade, todo dia.</p>
 
@@ -302,6 +346,36 @@
                     <div class="text-3xl mb-4">📈</div>
                     <h3 class="text-xl font-black mb-2 uppercase italic text-white">Reavaliação mensal</h3>
                     <p class="text-zinc-400 leading-relaxed">No fim de cada mês revisamos peso, medidas, fotos e cargas. O próximo mês é planejado em cima do resultado real.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+
+    <!-- DIFERENCIAL -->
+    <section class="py-24 px-6 bg-zinc-900 border-t border-zinc-800">
+        <div class="max-w-5xl mx-auto">
+            <span class="block text-center text-orange-400 text-xs font-bold uppercase tracking-widest">Por que comigo</span>
+            <h2 class="text-center text-3xl md:text-5xl font-black mt-2 mb-4 uppercase italic">
+                Atenção de <span class="text-gradient">personal presencial</span>, no seu celular
+            </h2>
+            <p class="text-center text-zinc-400 mb-16 max-w-2xl mx-auto">A maioria das consultorias manda uma planilha e some. Comigo você tem um profissional olhando o seu treino de perto, todo dia.</p>
+
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="glass-card p-8 rounded-3xl">
+                    <div class="text-3xl mb-4">🙋‍♂️</div>
+                    <h3 class="text-lg font-black mb-2 uppercase italic text-white">Quem responde sou eu</h3>
+                    <p class="text-zinc-400 text-sm leading-relaxed">Nada de robô ou equipe genérica. Eu mesmo leio seu check-in, vejo seu vídeo e respondo com o ajuste.</p>
+                </div>
+                <div class="glass-card p-8 rounded-3xl">
+                    <div class="text-3xl mb-4">🏋️</div>
+                    <h3 class="text-lg font-black mb-2 uppercase italic text-white">Experiência de sala de treino</h3>
+                    <p class="text-zinc-400 text-sm leading-relaxed">Também atendo alunos presenciais no Rio. Levo para o online o mesmo olhar de quem corrige execução ao vivo.</p>
+                </div>
+                <div class="glass-card p-8 rounded-3xl">
+                    <div class="text-3xl mb-4">🩺</div>
+                    <h3 class="text-lg font-black mb-2 uppercase italic text-white">Saúde em primeiro lugar</h3>
+                    <p class="text-zinc-400 text-sm leading-relaxed">Anamnese completa antes de começar, treino adaptado a dores e lesões e pedido de liberação médica quando há sinal de risco.</p>
                 </div>
             </div>
         </div>
@@ -360,7 +434,7 @@
                         <tr><td class="text-left p-2 md:p-4 text-zinc-300">Série atualizada todo mês</td><td class="p-2 md:p-4 text-zinc-600">✕</td><td class="p-2 md:p-4 text-zinc-600">✕</td><td class="p-2 md:p-4 text-green-400 font-bold">✓</td></tr>
                         <tr><td class="text-left p-2 md:p-4 text-zinc-300">Correção de execução</td><td class="p-2 md:p-4 text-zinc-600">✕</td><td class="p-2 md:p-4 text-zinc-600">✕</td><td class="p-2 md:p-4 text-green-400 font-bold">✓</td></tr>
                         <tr><td class="text-left p-2 md:p-4 text-zinc-300">Alguém cobrando todo dia</td><td class="p-2 md:p-4 text-zinc-600">✕</td><td class="p-2 md:p-4 text-zinc-600">✕</td><td class="p-2 md:p-4 text-green-400 font-bold">✓</td></tr>
-                        <tr class="bg-zinc-900/50"><td class="text-left p-2 md:p-4 text-zinc-300 font-bold">Preço</td><td class="p-2 md:p-4 text-zinc-500">Grátis, sem direção</td><td class="p-2 md:p-4 text-zinc-500">Você fica sozinho</td><td class="p-2 md:p-4 text-white font-black">R$ 80/mês</td></tr>
+                        <tr class="bg-zinc-900/50"><td class="text-left p-2 md:p-4 text-zinc-300 font-bold">Preço</td><td class="p-2 md:p-4 text-zinc-500">Grátis, sem direção</td><td class="p-2 md:p-4 text-zinc-500">Você fica sozinho</td><td class="p-2 md:p-4 text-white font-black">1º mês R$ 80<br><span class="text-zinc-400 font-semibold text-xs">depois R$ 150/mês</span></td></tr>
                     </tbody>
                 </table>
             </div>
@@ -381,6 +455,18 @@
                 <span class="inline-block bg-zinc-950 border border-zinc-800 px-5 py-2 rounded-full text-xs font-bold tracking-widest text-zinc-300 uppercase">
                     <span class="text-orange-500 mr-1">✓</span> CREF 071550-G/RJ
                 </span>
+                <!-- FALAR DIRETO COMIGO -->
+                <div class="mt-8 glass-card rounded-3xl p-6 flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
+                    <div class="flex-1">
+                        <p class="text-white font-black uppercase italic text-lg leading-tight">Prefere falar direto comigo?</p>
+                        <p class="text-zinc-400 text-sm mt-1">Sem menu e sem robô: a mensagem cai direto comigo e eu te respondo pessoalmente.</p>
+                    </div>
+                    <a href="#" onclick="return abrirWhats('Oi Felipe! Quero falar direto com você.', true);"
+                       class="shrink-0 inline-flex items-center gap-2 bg-green-500 hover:bg-green-400 text-zinc-950 font-black uppercase italic py-4 px-6 rounded-2xl transition-all hover:scale-105">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2z"/></svg>
+                        Falar direto comigo
+                    </a>
+                </div>
             </div>
         </div>
     </section>
@@ -398,7 +484,7 @@
                 </details>
                 <details class="glass-card rounded-2xl p-6">
                     <summary class="flex justify-between items-center cursor-pointer font-bold text-white">Como é o pagamento? Tem fidelidade?<span class="seta text-orange-500 text-2xl transition-transform">+</span></summary>
-                    <p class="mt-4 text-zinc-400 leading-relaxed">R$ 80 por mês, pago no Pix. Não tem fidelidade nem cobrança automática: você renova mês a mês e para quando quiser.</p>
+                    <p class="mt-4 text-zinc-400 leading-relaxed">O 1º mês sai por R$ 80, para você conhecer o acompanhamento. A partir do 2º mês são R$ 150 por mês. Tudo no Pix, sem fidelidade e sem cobrança automática: você renova mês a mês e para quando quiser.</p>
                 </details>
                 <details class="glass-card rounded-2xl p-6">
                     <summary class="flex justify-between items-center cursor-pointer font-bold text-white">Sou iniciante, serve pra mim?<span class="seta text-orange-500 text-2xl transition-transform">+</span></summary>
@@ -424,11 +510,12 @@
     <section class="py-24 px-6 bg-zinc-900 border-t border-zinc-800 text-center">
         <div class="max-w-2xl mx-auto">
             <h2 class="text-3xl md:text-5xl font-black uppercase italic mb-6">Bora começar <span class="text-gradient">hoje?</span></h2>
-            <p class="text-zinc-400 mb-10">R$ 80/mês · série nova todo mês · acompanhamento diário · sem fidelidade</p>
-            <a href="#" onclick="return abrirWhats('Oi Felipe! Quero garantir minha vaga na consultoria mensal de R$ 80.');"
+            <p class="text-zinc-400 mb-10">1º mês R$ 80 · depois R$ 150/mês · série nova todo mês · acompanhamento diário · sem fidelidade</p>
+            <a href="#" onclick="return abrirWhats('Oi Felipe! Quero garantir minha vaga na consultoria com o 1º mês de R$ 80.');"
                class="inline-flex items-center justify-center bg-green-500 hover:bg-green-400 text-zinc-950 text-xl font-black py-5 px-12 rounded-2xl shadow-[0_0_40px_rgba(34,197,94,0.4)] transition-all hover:scale-105 uppercase italic">
                 Garantir minha vaga
             </a>
+            <p class="mt-6 text-sm text-zinc-500">Quer tirar uma dúvida antes? <a href="#" onclick="return abrirWhats('Oi Felipe! Quero falar direto com você.', true);" class="text-green-400 hover:text-green-300 font-bold underline underline-offset-4">Fale direto comigo no WhatsApp</a></p>
         </div>
     </section>
 
@@ -437,6 +524,7 @@
         <h3 class="text-xl font-black italic uppercase text-white mb-2">Felipe Ferreira</h3>
         <p class="text-zinc-500 text-xs uppercase tracking-widest mb-6">CREF 071550-G/RJ · Consultoria Online · Rio de Janeiro - RJ</p>
         <a href="/anamnese/" class="text-orange-400 hover:text-orange-300 text-sm font-bold underline underline-offset-4">Já é aluno? Preencha sua anamnese</a>
+        <p class="mt-4"><a href="/privacidade/" class="text-zinc-500 hover:text-zinc-300 text-xs underline underline-offset-4">Política de privacidade</a></p>
         <p class="text-zinc-600 text-[11px] mt-8 italic">© 2026 · Consulte um médico antes de iniciar atividades físicas intensas.</p>
     </footer>
 
@@ -450,5 +538,13 @@
         </span>
     </a>
 
+    <script>
+      if (CONFIG.videoApp) {
+        var vApp = document.getElementById('videoApp');
+        vApp.src = CONFIG.videoApp;
+        vApp.classList.remove('hidden');
+        document.getElementById('mockApp').classList.add('hidden');
+      }
+    </script>
 </body>
 </html>

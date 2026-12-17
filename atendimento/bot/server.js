@@ -93,7 +93,7 @@ function intencao(t) {
   if (/^1\b/.test(s) || /como funciona|funciona como|explica/.test(s)) return 'comoFunciona';
   if (/^2\b/.test(s) || /valor|preco|quanto|pagamento|pagar|pix|mensalidade|custa/.test(s)) return 'valor';
   if (/^3\b/.test(s) || /anamnese|ficha|ja paguei|paguei|comprovante/.test(s)) return 'anamnese';
-  if (/^4\b/.test(s) || /falar com (o )?felipe|humano|atendente|falar com (uma )?pessoa|falar com voce|me liga/.test(s)) return 'humano';
+  if (/^4\b/.test(s) || /falar com (o )?felipe|falar direto|humano|atendente|falar com (uma )?pessoa|falar com voce|me liga/.test(s)) return 'humano';
   return null;
 }
 
@@ -134,7 +134,9 @@ async function tratar(evento) {
     resposta = M.comprovante; pausar = true;
     await avisarFelipe('Possível comprovante recebido', c.nome, numero, texto || '[arquivo]');
   } else {
-    const i = novo ? null : intencao(texto); // contato novo sempre recebe boas-vindas + menu
+    const i0 = intencao(texto);
+    // contato novo recebe boas-vindas + menu, exceto quando já chega pedindo o Felipe (botão "Falar direto comigo" do site)
+    const i = novo ? (i0 === 'humano' ? 'humano' : null) : i0;
     if (i === 'menu') resposta = `${M.menu}`;
     else if (i === 'humano') { resposta = M.humano; pausar = true; await avisarFelipe('Lead quer falar com você', c.nome, numero, texto); }
     else if (i) resposta = M[i];
@@ -143,7 +145,7 @@ async function tratar(evento) {
     else if (c.naoEntendi < 1) { c.naoEntendi++; resposta = `${M.naoEntendi}\n\n${M.menu}`; }
     else { resposta = M.encaminhado; pausar = true; await avisarFelipe('Lead com dúvida que o robô não entendeu', c.nome, numero, texto); }
     if (i) c.naoEntendi = 0;
-    if (novo && !ehArquivo) await avisarFelipe('Novo contato no WhatsApp', c.nome, numero, texto);
+    if (novo && !ehArquivo && i !== 'humano') await avisarFelipe('Novo contato no WhatsApp', c.nome, numero, texto);
   }
 
   if (pausar) c.pausadoAte = agora + CFG.pausaHumanoMs;

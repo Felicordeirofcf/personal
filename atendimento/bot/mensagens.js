@@ -5,7 +5,7 @@ module.exports = {
   boasVindas:
 `Fala, {nome}! 💪 Aqui é o *Felipe Ferreira*, personal trainer (CREF 071550-G/RJ).
 
-Obrigado por chamar! Minha consultoria online é *R$ 80/mês* com série nova todo mês e *acompanhamento diário* aqui no WhatsApp.
+Obrigado por chamar! Minha consultoria online tem o *1º mês por R$ 80* (depois R$ 150/mês), com série nova todo mês e *acompanhamento diário* aqui no WhatsApp.
 
 Me diz o número do que você quer:`,
 
@@ -28,9 +28,8 @@ Serve pra iniciante ou avançado, em casa ou na academia.
 Quer começar? Digite *2* pra ver o pagamento.`,
 
   valor:
-`💰 *R$ 80 por mês*, pago no Pix
+`💰 *1º mês: R$ 80* · a partir do 2º mês: *R$ 150/mês*, no Pix
 ✅ Sem fidelidade: renova mês a mês e para quando quiser
-✅ Dá menos de R$ 2,70 por dia
 
 *Chave Pix:* {pix}
 

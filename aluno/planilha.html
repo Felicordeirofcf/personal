@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Gerar planilha · Painel do Personal</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#09090b">
+  <link rel="icon" type="image/png" href="/aluno/icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Montserrat', 'sans-serif'] } } } }</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+  <script src="/aluno/config.js"></script>
+  <script src="/aluno/planilha-pdf.js"></script>
+  <style>
+    body { background: #09090b; }
+    .card { background: rgba(39,39,42,.45); border: 1px solid rgba(255,255,255,.06); }
+    .inp { width: 100%; background: #09090b; border: 1px solid #3f3f46; border-radius: .7rem; padding: .55rem .7rem; color: #fff; outline: none; font-weight: 600; font-size: .88rem; }
+    .inp:focus { border-color: #f97316; }
+    textarea.inp { min-height: 80px; font-weight: 500; }
+    .btn { background: #f97316; color: #09090b; font-weight: 900; padding: .7rem 1rem; border-radius: .8rem; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; }
+    .btn:disabled, .btn-g:disabled { opacity: .5; }
+    .btn-g { background: #27272a; color: #fff; font-weight: 800; padding: .6rem .9rem; border-radius: .8rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; display: inline-block; }
+    .mini { background: #27272a; color: #d4d4d8; font-weight: 900; border-radius: .5rem; width: 1.9rem; height: 1.9rem; font-size: .8rem; }
+    .lbl { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .12em; color: #71717a; display: block; margin-bottom: .25rem; }
+    .chip { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: .15rem .5rem; white-space: nowrap; }
+  </style>
+</head>
+<body class="font-sans text-zinc-100 antialiased">
+  <div id="app" class="max-w-4xl mx-auto p-4 sm:p-6 pb-16"></div>
+  <div id="toast" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-[200] bg-orange-500 text-zinc-950 font-extrabold px-5 py-2.5 rounded-full shadow-lg text-sm"></div>
+
+<script>
+(function () {
+  'use strict';
+  var CFG = window.AREA_CONFIG || {};
+  var SITE = location.origin.indexOf('localhost') >= 0 ? 'https://www.felipepersonal.com' : location.origin;
+  var DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+  var DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
+  var sb = DEMO ? null : window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  var $app = document.getElementById('app');
+  var PLANO_DEMO = {"titulo":"Emagrecimento - Fase 1","resumo":"Três treinos de corpo inteiro por semana, com exercícios básicos para você aprender a técnica e ganhar força. Descansos curtos para manter o coração acelerado e gastar mais energia.","frequencia":"3x por semana, dias alternados","duracao_semanas":6,"orientacoes":["Antes de começar, faça 5 minutos de caminhada ou bicicleta leve.","Escolha uma carga em que as 2 últimas repetições fiquem difíceis, mas com a técnica certa.","Quando fizer todas as séries no máximo de repetições com folga, aumente um pouco a carga.","Beba água durante o treino e durma bem: o resultado vem do descanso também.","Sentiu dor articular (não é cansaço muscular)? Pare o exercício e me avise no WhatsApp."],"treinos":[{"nome":"Treino A","foco":"Corpo inteiro","dia_sugerido":"Segunda","exercicios":[{"id":"agachamento-taca","series":"3","reps":"12","descanso":"60s","dica":"Desça como se fosse sentar numa cadeira, peito aberto."},{"id":"supino-reto-halteres","series":"3","reps":"10-12","descanso":"60s","dica":"Desça os halteres até a linha do peito, sem bater."},{"id":"remada-baixa","series":"3","reps":"12","descanso":"60s","dica":"Puxe com as costas, ombros longe das orelhas."},{"id":"elevacao-pelvica","series":"3","reps":"15","descanso":"45s","dica":"Segure 1 segundo lá em cima, apertando o glúteo."},{"id":"prancha","series":"3","reps":"30s","descanso":"30s","dica":"Corpo reto da cabeça ao calcanhar."}]},{"nome":"Treino B","foco":"Corpo inteiro","dia_sugerido":"Quarta","exercicios":[{"id":"leg-press","series":"3","reps":"12","descanso":"60s","dica":"Não tire o quadril do banco na descida."},{"id":"puxada-frontal","series":"3","reps":"12","descanso":"60s","dica":"Leve a barra até o queixo, sem jogar o corpo."},{"id":"desenvolvimento-halteres","series":"3","reps":"10-12","descanso":"60s","dica":"Suba sem travar os cotovelos."},{"id":"stiff","series":"3","reps":"12","descanso":"60s","dica":"Coluna neutra, desça até sentir a parte de trás da coxa."},{"id":"abdominal-supra","series":"3","reps":"15","descanso":"30s","dica":"Solte o ar ao subir."}]},{"nome":"Treino C","foco":"Corpo inteiro","dia_sugerido":"Sexta","exercicios":[{"id":"afundo","series":"3","reps":"10 cada perna","descanso":"60s","dica":"Joelho de trás quase encosta no chão."},{"id":"flexao-joelhos","series":"3","reps":"10","descanso":"60s","dica":"Mantenha o abdômen firme."},{"id":"remada-unilateral","series":"3","reps":"12 cada lado","descanso":"60s","dica":"Puxe o halter em direção ao quadril."},{"id":"cadeira-abdutora","series":"3","reps":"15","descanso":"45s","dica":"Volte devagar, sem soltar o peso."},{"id":"elevacao-lateral","series":"3","reps":"12","descanso":"45s","dica":"Suba até a linha dos ombros."}]}],"mensagem":"Oi, {nome}! Sua planilha de treino está pronta 💪\n\nSão 3 treinos de corpo inteiro por semana, pensados para o seu objetivo e para o tempo que você tem. No PDF tem cada exercício com séries, repetições, descanso e um link para o vídeo curto mostrando a execução.\n\nComece com cargas confortáveis na primeira semana para pegar a técnica. Qualquer dúvida ou dor diferente, me chama aqui.\n\nBora começar!"};
+
+  var S = {
+    tela: 'login', alunos: [], gestao: {}, bib: [], hist: [],
+    alunoId: '', f: { nome: '', whatsapp: '', idade: '', sexo: '', nivel: 'Iniciante', objetivo: '', dias: '3', minutos: '60', local: 'Academia', equipamentos: '', limitacoes: '', observacoes: '' },
+    plano: null, avisos: [], ia: '', gerando: false, enviando: false, atual: null, fichas: true
+  };
+
+  // ---------- utilidades ----------
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function toast(m) { var t = document.getElementById('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add('hidden'); }, 3200); }
+  function soNumeros(s) { return String(s || '').replace(/\D/g, ''); }
+  function primeiro(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
+  function todos(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+  function liga(id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; }
+  function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+  function brHora(iso) { var d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function nomeEx(id) { var e = S.bib.find(function (x) { return x.id === id; }); return e ? e.nome : id; }
+  function mensagemFinal() { return String((S.plano && S.plano.mensagem) || '').replace(/\{nome\}/g, primeiro(S.f.nome) || 'tudo bem'); }
+  function waNumero(n) { var w = soNumeros(n); if (w && w.length <= 11) w = '55' + w; return w; }
+  function opt(v, atual, rotulo) { return '<option value="' + esc(v) + '"' + (String(v) === String(atual) ? ' selected' : '') + '>' + esc(rotulo == null ? v : rotulo) + '</option>'; }
+
+  // ---------- dados ----------
+  async function carregar() {
+    try { var r = await fetch('/api/biblioteca'); S.bib = await r.json(); } catch (e) { S.bib = []; }
+    if (!S.bib.length) toast('Não consegui carregar a lista de exercícios.');
+    if (DEMO) {
+      S.alunos = [{ id: 'a1', nome: 'Ana Souza', whatsapp: '21999990001', objetivo: 'Emagrecer 6 kg', ativo: true }, { id: 'a2', nome: 'Bruno Lima', whatsapp: '21999990002', objetivo: 'Ganhar massa', ativo: true }];
+      S.gestao = { a1: { anamnese: 'Sem lesões. Já treinou antes, parou há 1 ano.' } };
+      return;
+    }
+    var r1 = await sb.from('alunos').select('id, nome, whatsapp, objetivo, ativo').order('nome');
+    var r2 = await sb.from('alunos_gestao').select('aluno_id, anamnese, anotacoes');
+    S.alunos = r1.data || [];
+    S.gestao = {}; (r2.data || []).forEach(function (g) { S.gestao[g.aluno_id] = g; });
+    await carregarHist();
+  }
+  async function carregarHist() {
+    if (DEMO) return;
+    var r = await sb.from('planilhas').select('id, nome_aluno, status, erro, criado_em, enviado_em, pdf_path, whatsapp').order('criado_em', { ascending: false }).limit(12);
+    if (r.error) toast('Rode o arquivo supabase/planilhas.sql no Supabase.');
+    S.hist = r.data || [];
+  }
+  async function token() { if (DEMO) return ''; var s = await sb.auth.getSession(); return (s.data && s.data.session && s.data.session.access_token) || ''; }
+
+  // ---------- ler o que está na tela ----------
+  function lerTudo() {
+    todos('[data-f]', function (el) { S.f[el.getAttribute('data-f')] = el.value; });
+    if (!S.plano) return;
+    var p = S.plano;
+    todos('[data-p]', function (el) { var k = el.getAttribute('data-p'); p[k] = k === 'duracao_semanas' ? (parseInt(el.value, 10) || '') : el.value; });
+    var ori = document.getElementById('pOri'); if (ori) p.orientacoes = ori.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    todos('[data-t]', function (el) { var t = p.treinos[+el.getAttribute('data-t')]; if (t) t[el.getAttribute('data-k')] = el.value; });
+    todos('[data-e]', function (el) { var a = el.getAttribute('data-e').split('.'); var e = p.treinos[+a[0]] && p.treinos[+a[0]].exercicios[+a[1]]; if (e) e[el.getAttribute('data-k')] = el.value; });
+    var c = document.getElementById('cFichas'); if (c) S.fichas = c.checked;
+  }
+
+  // ---------- telas ----------
+  function telaLogin() {
+    $app.innerHTML = '<div class="min-h-[80vh] flex flex-col justify-center max-w-sm mx-auto">' +
+      '<img src="/aluno/icon-192.png" class="w-14 h-14 rounded-2xl mb-4" alt="">' +
+      '<h1 class="text-2xl font-black">Gerar planilha</h1><p class="text-zinc-400 text-sm mb-6">A IA sugere, você revisa e aprova. O aluno recebe o PDF no WhatsApp.</p>' +
+      (DEMO ? '<div class="card rounded-xl p-3 text-sm text-zinc-300 mb-4">Versão de teste: a planilha é um exemplo fixo e nada é enviado.</div>' : '') +
+      '<form id="fLogin" class="flex flex-col gap-3"><input id="e" type="email" class="inp" placeholder="E-mail" ' + (DEMO ? '' : 'required') + '>' +
+      '<input id="s" type="password" class="inp" placeholder="Senha" ' + (DEMO ? '' : 'required') + '><button class="btn">Entrar</button></form></div>';
+    document.getElementById('fLogin').onsubmit = async function (ev) {
+      ev.preventDefault();
+      if (!DEMO) {
+        var r = await sb.auth.signInWithPassword({ email: val('e').trim(), password: val('s') });
+        if (r.error) return toast('E-mail ou senha incorretos.');
+        var adm = await sb.rpc('is_admin');
+        if (!adm.data) { await sb.auth.signOut(); return toast('Este e-mail não está na lista de admins.'); }
+      }
+      await abrir();
+    };
+  }
+  async function abrir() { await carregar(); S.tela = 'app'; render(); }
+
+  function campo(rot, k, tipo, extra) {
+    var v = S.f[k];
+    var el = tipo === 'area' ? '<textarea class="inp" data-f="' + k + '" ' + (extra || '') + '>' + esc(v) + '</textarea>'
+      : '<input class="inp" data-f="' + k + '" value="' + esc(v) + '" ' + (extra || '') + '>';
+    return '<label class="block"><span class="lbl">' + rot + '</span>' + el + '</label>';
+  }
+  function selecao(rot, k, ops) {
+    return '<label class="block"><span class="lbl">' + rot + '</span><select class="inp" data-f="' + k + '">' + ops.map(function (o) { return opt(o, S.f[k]); }).join('') + '</select></label>';
+  }
+
+  function blocoAluno() {
+    var ativos = S.alunos.filter(function (a) { return a.ativo; });
+    return '<section class="card rounded-2xl p-4 sm:p-5 mb-4"><h2 class="font-black text-lg mb-3">1. Aluno</h2>' +
+      '<label class="block mb-3"><span class="lbl">Aluno da área do aluno</span><select id="selAluno" class="inp">' + opt('', S.alunoId, 'Outro (só gerar e enviar o PDF)') +
+      ativos.map(function (a) { return opt(a.id, S.alunoId, a.nome || a.whatsapp); }).join('') + '</select></label>' +
+      '<div class="grid sm:grid-cols-2 gap-3 mb-3">' + campo('Nome', 'nome', '', 'placeholder="Nome do aluno"') + campo('WhatsApp com DDD', 'whatsapp', '', 'inputmode="tel" placeholder="21 99999-9999"') + '</div>' +
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">' + campo('Idade', 'idade', '', 'inputmode="numeric"') + selecao('Sexo', 'sexo', ['', 'Feminino', 'Masculino']) +
+      selecao('Nível', 'nivel', ['Iniciante', 'Intermediário', 'Avançado']) + selecao('Local', 'local', ['Academia', 'Casa', 'Condomínio', 'Ao ar livre']) + '</div>' +
+      '<div class="grid grid-cols-2 gap-3 mb-3">' + selecao('Treinos por semana', 'dias', ['2', '3', '4', '5', '6']) + selecao('Minutos por treino', 'minutos', ['30', '45', '60', '75', '90']) + '</div>' +
+      '<div class="grid gap-3">' + campo('Objetivo', 'objetivo', '', 'placeholder="Ex.: emagrecer 6 kg, ganhar massa nas pernas"') +
+      campo('Equipamentos (se treina em casa)', 'equipamentos', '', 'placeholder="Ex.: 2 halteres de 5 kg, elástico, banco"') +
+      campo('Limitações, lesões e saúde (anamnese / PAR-Q)', 'limitacoes', 'area') +
+      campo('Suas observações para a IA', 'observacoes', 'area', 'placeholder="Ex.: prefere treinos curtos, focar glúteo"') + '</div>' +
+      '<p class="text-xs text-zinc-500 mt-3">Nome e WhatsApp não vão para a IA. Ela recebe só idade, nível, objetivo, rotina e saúde.</p>' +
+      '<button id="bGerar" class="btn w-full mt-4" ' + (S.gerando ? 'disabled' : '') + '>' + (S.gerando ? 'Gerando, aguarde...' : (S.plano ? 'Gerar de novo com IA' : 'Gerar com IA')) + '</button></section>';
+  }
+
+  function selectEx(ti, ei, atual) {
+    var grupos = {}; S.bib.forEach(function (e) { (grupos[e.grupo] = grupos[e.grupo] || []).push(e); });
+    return '<select class="inp" data-e="' + ti + '.' + ei + '" data-k="id">' + Object.keys(grupos).map(function (g) {
+      return '<optgroup label="' + esc(g) + '">' + grupos[g].map(function (e) { return opt(e.id, atual, e.nome + (e.equip ? ' (' + e.equip + ')' : '')); }).join('') + '</optgroup>';
+    }).join('') + '</select>';
+  }
+
+  function blocoPlano() {
+    var p = S.plano; if (!p) return '';
+    var avisos = (S.avisos || []).length ? '<div class="rounded-xl bg-amber-500/15 text-amber-200 text-sm p-3 mb-3">' + S.avisos.map(esc).join('<br>') + '</div>' : '';
+    var treinos = (p.treinos || []).map(function (t, ti) {
+      var exs = (t.exercicios || []).map(function (e, ei) {
+        var b = S.bib.find(function (x) { return x.id === e.id; });
+        return '<div class="border-t border-zinc-800 pt-3 mt-3"><div class="flex gap-2 items-center mb-2"><span class="text-orange-500 font-black w-5">' + (ei + 1) + '</span>' +
+          '<div class="flex-1 min-w-0">' + selectEx(ti, ei, e.id) + '</div>' +
+          '<button class="mini" data-mover="' + ti + '.' + ei + '.-1" title="Subir">↑</button><button class="mini" data-mover="' + ti + '.' + ei + '.1" title="Descer">↓</button>' +
+          '<button class="mini" data-tirar="' + ti + '.' + ei + '" title="Tirar">✕</button></div>' +
+          '<div class="grid grid-cols-3 gap-2 mb-2 pl-7">' +
+          '<label><span class="lbl">Séries</span><input class="inp" data-e="' + ti + '.' + ei + '" data-k="series" value="' + esc(e.series) + '"></label>' +
+          '<label><span class="lbl">Reps</span><input class="inp" data-e="' + ti + '.' + ei + '" data-k="reps" value="' + esc(e.reps) + '"></label>' +
+          '<label><span class="lbl">Descanso</span><input class="inp" data-e="' + ti + '.' + ei + '" data-k="descanso" value="' + esc(e.descanso) + '"></label></div>' +
+          '<div class="pl-7"><input class="inp" data-e="' + ti + '.' + ei + '" data-k="dica" value="' + esc(e.dica) + '" placeholder="Dica de execução">' +
+          (b && b.video ? '<a href="' + esc(b.video) + '" target="_blank" rel="noopener" class="text-xs text-orange-400 font-bold mt-1 inline-block">Ver vídeo · link curto ' + esc(SITE.replace(/^https?:\/\//, '') + '/v/' + b.id) + '</a>' : '') + '</div></div>';
+      }).join('');
+      return '<div class="card rounded-2xl p-4 mb-3"><div class="grid sm:grid-cols-[1fr_1.4fr_auto_auto] gap-2 items-end">' +
+        '<label><span class="lbl">Treino</span><input class="inp" data-t="' + ti + '" data-k="nome" value="' + esc(t.nome) + '"></label>' +
+        '<label><span class="lbl">Foco</span><input class="inp" data-t="' + ti + '" data-k="foco" value="' + esc(t.foco) + '"></label>' +
+        '<label><span class="lbl">Dia</span><select class="inp" data-t="' + ti + '" data-k="dia_sugerido">' + DIAS.map(function (d) { return opt(d, t.dia_sugerido); }).join('') + '</select></label>' +
+        '<button class="btn-g" data-tirar-treino="' + ti + '">Tirar treino</button></div>' + exs +
+        '<button class="btn-g mt-3" data-add-ex="' + ti + '">+ Exercício</button></div>';
+    }).join('');
+    return '<section class="mb-4"><h2 class="font-black text-lg mb-1">2. Revise a planilha</h2><p class="text-sm text-zinc-400 mb-3">Sugestão da IA' + (S.ia ? ' (' + esc(S.ia === 'claude' ? 'Claude' : S.ia === 'gemini' ? 'Gemini' : S.ia) + ')' : '') + '. Mude o que quiser antes de aprovar.</p>' + avisos +
+      '<div class="card rounded-2xl p-4 mb-3 grid gap-3">' +
+      '<label><span class="lbl">Título</span><input class="inp" data-p="titulo" value="' + esc(p.titulo) + '"></label>' +
+      '<div class="grid grid-cols-2 gap-3"><label><span class="lbl">Frequência</span><input class="inp" data-p="frequencia" value="' + esc(p.frequencia) + '"></label>' +
+      '<label><span class="lbl">Duração (semanas)</span><input class="inp" data-p="duracao_semanas" inputmode="numeric" value="' + esc(p.duracao_semanas) + '"></label></div>' +
+      '<label><span class="lbl">Resumo para o aluno</span><textarea class="inp" data-p="resumo">' + esc(p.resumo) + '</textarea></label></div>' +
+      treinos + '<button id="bAddTreino" class="btn-g mb-4">+ Treino</button>' +
+      '<div class="card rounded-2xl p-4 mb-3"><label><span class="lbl">Orientações (uma por linha)</span><textarea id="pOri" class="inp" style="min-height:130px">' + esc((p.orientacoes || []).join('\n')) + '</textarea></label></div>' +
+      '</section>' + blocoEnvio();
+  }
+
+  function blocoEnvio() {
+    var a = S.atual;
+    var st = a ? '<div class="rounded-xl p-3 mb-3 text-sm ' + (a.status === 'enviada' ? 'bg-emerald-500/15 text-emerald-200' : a.status === 'erro' ? 'bg-red-500/15 text-red-200' : 'bg-zinc-800 text-zinc-200') + '">' +
+      ({ aprovada: 'Aprovada. Esperando o robô do WhatsApp enviar...', enviando: 'O robô está enviando agora...', enviada: 'Enviada ao aluno no WhatsApp.', erro: 'O robô não conseguiu enviar: ' + esc(a.erro || '') + '. Use o botão abaixo para mandar pelo seu WhatsApp.' }[a.status] || esc(a.status)) +
+      '</div>' : '';
+    return '<section class="card rounded-2xl p-4 sm:p-5 mb-4"><h2 class="font-black text-lg mb-3">3. Mensagem e envio</h2>' +
+      '<label class="block mb-3"><span class="lbl">Texto que o aluno recebe junto com o PDF ({nome} vira o primeiro nome)</span><textarea class="inp" data-p="mensagem" style="min-height:170px">' + esc(S.plano.mensagem) + '</textarea></label>' +
+      (S.alunoId ? '<label class="flex gap-2 items-start text-sm text-zinc-300 mb-3"><input id="cFichas" type="checkbox" class="mt-1 accent-orange-500" ' + (S.fichas ? 'checked' : '') + '>' +
+        '<span>Também colocar estes treinos na área do aluno (troca as fichas atuais dele)</span></label>' : '') + st +
+      '<div class="grid sm:grid-cols-2 gap-2"><button id="bPdf" class="btn-g">Ver o PDF</button>' +
+      '<button id="bAprovar" class="btn" ' + (S.enviando ? 'disabled' : '') + '>' + (S.enviando ? 'Enviando...' : 'Aprovar e enviar ao aluno') + '</button></div>' +
+      (a && a.link ? '<a id="bWa" class="btn-g w-full text-center mt-2" target="_blank" rel="noopener" href="' + esc(a.link) + '">Mandar pelo meu WhatsApp</a>' : '') +
+      '</section>';
+  }
+
+  function blocoHist() {
+    if (DEMO || !S.hist.length) return '';
+    var cor = { rascunho: 'bg-zinc-700', aprovada: 'bg-amber-500 text-zinc-950', enviando: 'bg-amber-500 text-zinc-950', enviada: 'bg-emerald-500 text-zinc-950', erro: 'bg-red-500 text-white' };
+    return '<section class="card rounded-2xl p-4 sm:p-5"><h2 class="font-black text-lg mb-3">Últimas planilhas</h2>' + S.hist.map(function (h) {
+      return '<div class="flex items-center gap-2 py-2 border-t border-zinc-800 first:border-0"><div class="flex-1 min-w-0"><p class="font-bold truncate">' + esc(h.nome_aluno || 'Aluno') + '</p>' +
+        '<p class="text-xs text-zinc-500">' + brHora(h.criado_em) + (h.erro && h.status === 'erro' ? ' · ' + esc(h.erro) : '') + '</p></div>' +
+        '<span class="chip ' + (cor[h.status] || 'bg-zinc-700') + '">' + esc(h.status) + '</span>' +
+        (h.pdf_path ? '<button class="btn-g" data-baixar="' + esc(h.pdf_path) + '">PDF</button>' : '') +
+        (h.status === 'erro' ? '<button class="btn-g" data-reenviar="' + h.id + '">Tentar de novo</button>' : '') + '</div>';
+    }).join('') + '</section>';
+  }
+
+  function render() {
+    if (S.tela === 'login') return telaLogin();
+    $app.innerHTML = '<header class="flex justify-between items-center mb-4 gap-3"><div class="flex items-center gap-3 min-w-0"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
+      '<div class="min-w-0"><p class="font-black">Gerar planilha com IA</p><p class="text-xs text-zinc-500">A IA sugere, você revisa e aprova.</p></div></div>' +
+      '<a href="/aluno/admin.html" class="btn-g shrink-0">Painel</a></header>' +
+      (DEMO ? '<div class="bg-orange-500 text-zinc-950 text-xs font-black rounded-xl p-2 mb-4 text-center">VERSÃO DE TESTE · planilha de exemplo, nada é enviado de verdade</div>' : '') +
+      blocoAluno() + blocoPlano() + blocoHist();
+    ligar();
+  }
+
+  // ---------- ações ----------
+  function escolherAluno(id) {
+    S.alunoId = id;
+    var a = S.alunos.find(function (x) { return String(x.id) === String(id); });
+    if (!a) return;
+    var g = S.gestao[a.id] || {};
+    S.f.nome = a.nome || ''; S.f.whatsapp = a.whatsapp || '';
+    if (a.objetivo) S.f.objetivo = a.objetivo;
+    if (g.anamnese && !S.f.limitacoes) S.f.limitacoes = g.anamnese;
+  }
+
+  async function gerar() {
+    lerTudo();
+    if (!S.f.objetivo.trim()) return toast('Escreva o objetivo do aluno.');
+    S.gerando = true; render();
+    try {
+      if (DEMO) {
+        await new Promise(function (r) { setTimeout(r, 900); });
+        S.plano = JSON.parse(JSON.stringify(PLANO_DEMO)); S.avisos = ['Versão de teste: esta é uma planilha de exemplo, não foi a IA.']; S.ia = '';
+      } else {
+        var d = {}; ['idade', 'sexo', 'nivel', 'objetivo', 'dias', 'minutos', 'local', 'equipamentos', 'limitacoes', 'observacoes'].forEach(function (k) { d[k] = S.f[k]; });
+        var r = await fetch('/api/gerar-planilha', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await token()) }, body: JSON.stringify({ dados: d }) });
+        var j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+        S.plano = j.plano; S.avisos = j.avisos || []; S.ia = j.ia || '';
+      }
+      S.atual = null;
+      toast('Planilha pronta para revisar.');
+    } catch (e) { toast(String(e.message || e)); }
+    S.gerando = false; render();
+    var alvo = document.querySelector('[data-p="titulo"]'); if (alvo) alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  var logoCache = null;
+  async function logo() {
+    if (logoCache) return logoCache;
+    try {
+      var b = await (await fetch('/aluno/icon-512.png')).blob();
+      logoCache = await new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.readAsDataURL(b); });
+    } catch (e) { logoCache = ''; }
+    return logoCache;
+  }
+  async function montarPdf() {
+    return window.gerarPdfPlanilha({ plano: S.plano, aluno: { nome: S.f.nome, objetivo: S.f.objetivo }, biblioteca: S.bib, logoDataUrl: await logo(), site: SITE, whatsapp: CFG.whatsapp, personal: CFG.nomePersonal || 'Felipe Ferreira' });
+  }
+  function nomeArquivo() { return 'Planilha - ' + (S.f.nome || 'aluno').replace(/[^\wÀ-ú ]+/g, '').trim() + '.pdf'; }
+
+  function validar() {
+    var p = S.plano;
+    if (!S.f.nome.trim()) return 'Escreva o nome do aluno.';
+    if (waNumero(S.f.whatsapp).length < 12) return 'Confira o WhatsApp do aluno (com DDD).';
+    if (!(p.treinos || []).some(function (t) { return (t.exercicios || []).length; })) return 'A planilha está sem exercícios.';
+    if (!String(p.mensagem || '').trim()) return 'Escreva a mensagem para o aluno.';
+    return '';
+  }
+
+  async function trocarFichas(alunoId) {
+    var bibPor = {}; S.bib.forEach(function (e) { bibPor[e.id] = e; });
+    var del = await sb.from('fichas').delete().eq('aluno_id', alunoId);
+    if (del.error) throw new Error('Não consegui trocar as fichas: ' + del.error.message);
+    for (var i = 0; i < S.plano.treinos.length; i++) {
+      var t = S.plano.treinos[i];
+      var r = await sb.from('fichas').insert({ aluno_id: alunoId, titulo: t.nome + (t.foco ? ' · ' + t.foco : ''), dia_semana: DIAS.indexOf(t.dia_sugerido) >= 0 ? t.dia_sugerido : 'Segunda', observacao: i === 0 ? (S.plano.orientacoes || []).join('\n') : '' }).select().single();
+      if (r.error) throw new Error('Não consegui criar a ficha: ' + r.error.message);
+      var exs = (t.exercicios || []).map(function (e, k) {
+        var b = bibPor[e.id] || {};
+        return { ficha_id: r.data.id, ordem: k + 1, nome: b.nome || e.id, series: e.series || '', reps: e.reps || '', carga: '', descanso: e.descanso || '', video_url: b.video || '', dica: e.dica || '' };
+      });
+      if (exs.length) { var r2 = await sb.from('exercicios').insert(exs); if (r2.error) throw new Error('Não consegui salvar os exercícios: ' + r2.error.message); }
+    }
+  }
+
+  async function aprovar() {
+    lerTudo();
+    var erro = validar(); if (erro) return toast(erro);
+    if (!confirm('Enviar a planilha e a mensagem para ' + S.f.nome + ' no WhatsApp ' + S.f.whatsapp + '?')) return;
+    S.enviando = true; render();
+    try {
+      var doc = await montarPdf();
+      var msg = mensagemFinal();
+      if (DEMO) {
+        await new Promise(function (r) { setTimeout(r, 700); });
+        S.atual = { status: 'enviada', link: 'https://wa.me/' + waNumero(S.f.whatsapp) + '?text=' + encodeURIComponent(msg) };
+        toast('Teste: na versão real o robô envia o PDF e o texto.');
+      } else {
+        var pasta = S.alunoId || 'avulso';
+        var caminho = pasta + '/' + Date.now() + '.pdf';
+        var up = await sb.storage.from('planilhas').upload(caminho, doc.output('blob'), { contentType: 'application/pdf' });
+        if (up.error) throw new Error('Não consegui guardar o PDF: ' + up.error.message);
+        if (S.alunoId && S.fichas) await trocarFichas(S.alunoId);
+        var ins = await sb.from('planilhas').insert({
+          aluno_id: S.alunoId || null, nome_aluno: S.f.nome.trim(), whatsapp: waNumero(S.f.whatsapp), status: 'aprovada',
+          dados: S.f, plano: S.plano, mensagem: msg, pdf_path: caminho, aprovado_em: new Date().toISOString()
+        }).select().single();
+        if (ins.error) throw new Error('Não consegui registrar a planilha: ' + ins.error.message);
+        var assinado = await sb.storage.from('planilhas').createSignedUrl(caminho, 60 * 60 * 24 * 7);
+        S.atual = { id: ins.data.id, status: 'aprovada', link: 'https://wa.me/' + waNumero(S.f.whatsapp) + '?text=' + encodeURIComponent(msg + (assinado.data ? '\n\nSua planilha: ' + assinado.data.signedUrl : '')) };
+        acompanhar(ins.data.id);
+        toast('Aprovada! O robô vai enviar em instantes.');
+      }
+    } catch (e) { toast(String(e.message || e)); }
+    S.enviando = false; render();
+  }
+
+  function acompanhar(id) {
+    var voltas = 0;
+    clearInterval(acompanhar._t);
+    acompanhar._t = setInterval(async function () {
+      voltas++;
+      var r = await sb.from('planilhas').select('status, erro').eq('id', id).single();
+      if (r.data && S.atual && S.atual.id === id) {
+        var mudou = r.data.status !== S.atual.status;
+        S.atual.status = r.data.status; S.atual.erro = r.data.erro;
+        if (mudou) { lerTudo(); await carregarHist(); render(); }
+      }
+      if (voltas > 40 || (r.data && (r.data.status === 'enviada' || r.data.status === 'erro'))) clearInterval(acompanhar._t);
+    }, 5000);
+  }
+
+  function ligar() {
+    var sel = document.getElementById('selAluno');
+    if (sel) sel.onchange = function () { lerTudo(); escolherAluno(sel.value); if (!sel.value) S.alunoId = ''; render(); };
+    liga('bGerar', function () { if (S.plano && !confirm('Gerar de novo apaga o que você mudou na planilha. Continuar?')) return; gerar(); });
+    liga('bAddTreino', function () { lerTudo(); var n = S.plano.treinos.length; S.plano.treinos.push({ nome: 'Treino ' + String.fromCharCode(65 + n), foco: '', dia_sugerido: DIAS[n % 7], exercicios: [] }); render(); });
+    liga('bPdf', async function () {
+      lerTudo();
+      try { var doc = await montarPdf(); var url = URL.createObjectURL(doc.output('blob')); var w = window.open(url, '_blank'); if (!w) doc.save(nomeArquivo()); }
+      catch (e) { toast('Não consegui montar o PDF: ' + (e.message || e)); }
+    });
+    liga('bAprovar', aprovar);
+    todos('[data-add-ex]', function (b) { b.onclick = function () { lerTudo(); var t = S.plano.treinos[+b.getAttribute('data-add-ex')]; t.exercicios.push({ id: (S.bib[0] || {}).id, series: '3', reps: '12', descanso: '60s', dica: '' }); render(); }; });
+    todos('[data-tirar-treino]', function (b) { b.onclick = function () { lerTudo(); if (!confirm('Tirar este treino?')) return; S.plano.treinos.splice(+b.getAttribute('data-tirar-treino'), 1); render(); }; });
+    todos('[data-tirar]', function (b) { b.onclick = function () { lerTudo(); var a = b.getAttribute('data-tirar').split('.'); S.plano.treinos[+a[0]].exercicios.splice(+a[1], 1); render(); }; });
+    todos('[data-mover]', function (b) {
+      b.onclick = function () {
+        lerTudo(); var a = b.getAttribute('data-mover').split('.'); var lista = S.plano.treinos[+a[0]].exercicios; var i = +a[1], j = i + (+a[2]);
+        if (j < 0 || j >= lista.length) return; var x = lista[i]; lista[i] = lista[j]; lista[j] = x; render();
+      };
+    });
+    todos('[data-baixar]', function (b) {
+      b.onclick = async function () { var r = await sb.storage.from('planilhas').createSignedUrl(b.getAttribute('data-baixar'), 600); if (r.data) window.open(r.data.signedUrl, '_blank'); else toast('Não achei o PDF.'); };
+    });
+    todos('[data-reenviar]', function (b) {
+      b.onclick = async function () {
+        var r = await sb.from('planilhas').update({ status: 'aprovada', erro: null }).eq('id', b.getAttribute('data-reenviar'));
+        if (r.error) return toast(r.error.message); await carregarHist(); render(); toast('Vai tentar enviar de novo.');
+      };
+    });
+  }
+
+  (async function () {
+    if (!DEMO) {
+      var s = await sb.auth.getSession();
+      if (s.data && s.data.session) { var adm = await sb.rpc('is_admin'); if (adm.data) return abrir(); }
+    }
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

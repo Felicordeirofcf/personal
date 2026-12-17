@@ -161,6 +161,72 @@ create policy "admin apaga historico" on public.historico
   for delete using (public.is_admin());
 
 -- =====================================================================
+-- PAINEL DO PERSONAL: plano, pagamentos, anotações e evolução
+-- =====================================================================
+alter table public.alunos add column if not exists objetivo text;
+
+-- Dados que só você vê (o aluno não lê esta tabela)
+create table if not exists public.alunos_gestao (
+  aluno_id uuid primary key references public.alunos(id) on delete cascade,
+  plano text,                 -- ex.: Consultoria mensal
+  valor numeric(10,2),        -- ex.: 150.00
+  inicio date,
+  vencimento date,            -- próxima mensalidade
+  anamnese text,              -- cole aqui a anamnese / PAR-Q
+  anotacoes text,             -- suas anotações privadas
+  atualizado_em timestamptz not null default now()
+);
+alter table public.alunos_gestao enable row level security;
+drop policy if exists "so admin gestao" on public.alunos_gestao;
+create policy "so admin gestao" on public.alunos_gestao
+  for all using (public.is_admin()) with check (public.is_admin());
+
+-- Pagamentos recebidos (só você vê)
+create table if not exists public.pagamentos (
+  id bigint generated always as identity primary key,
+  aluno_id uuid not null references public.alunos(id) on delete cascade,
+  valor numeric(10,2) not null,
+  pago_em date not null default current_date,
+  referencia text,            -- ex.: Janeiro
+  forma text,                 -- Pix, cartão...
+  criado_em timestamptz not null default now()
+);
+create index if not exists pagamentos_aluno_idx on public.pagamentos(aluno_id, pago_em desc);
+alter table public.pagamentos enable row level security;
+drop policy if exists "so admin pagamentos" on public.pagamentos;
+create policy "so admin pagamentos" on public.pagamentos
+  for all using (public.is_admin()) with check (public.is_admin());
+
+-- Peso e medidas (o aluno vê e registra os dele; você vê e edita todos)
+create table if not exists public.medidas (
+  id bigint generated always as identity primary key,
+  aluno_id uuid not null references public.alunos(id) on delete cascade default auth.uid(),
+  data date not null default current_date,
+  peso numeric(5,1),
+  gordura numeric(4,1),       -- % de gordura
+  cintura numeric(5,1),
+  quadril numeric(5,1),
+  braco numeric(5,1),
+  coxa numeric(5,1),
+  obs text,
+  criado_em timestamptz not null default now()
+);
+create index if not exists medidas_aluno_idx on public.medidas(aluno_id, data desc);
+alter table public.medidas enable row level security;
+drop policy if exists "ve medidas" on public.medidas;
+create policy "ve medidas" on public.medidas
+  for select using (aluno_id = auth.uid() or public.is_admin());
+drop policy if exists "registra medidas" on public.medidas;
+create policy "registra medidas" on public.medidas
+  for insert with check (aluno_id = auth.uid() or public.is_admin());
+drop policy if exists "admin edita medidas" on public.medidas;
+create policy "admin edita medidas" on public.medidas
+  for update using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "apaga medidas" on public.medidas;
+create policy "apaga medidas" on public.medidas
+  for delete using (aluno_id = auth.uid() or public.is_admin());
+
+-- =====================================================================
 -- ÚLTIMO PASSO: troque pelo e-mail do seu login no painel e rode esta linha
 -- insert into public.admins (email) values ('SEU_EMAIL_AQUI') on conflict do nothing;
 -- =====================================================================

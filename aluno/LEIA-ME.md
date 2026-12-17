@@ -20,8 +20,15 @@ App que o aluno abre pelo navegador e coloca na tela do celular, sem loja de apl
 ## Dia a dia
 
 1. Aluno pagou: mande o link `felipepersonal.com/aluno` e peça para tocar em "Primeiro acesso".
-2. No painel, toque em "Liberar" no nome dele e monte as fichas (dia da semana + exercícios + link do vídeo).
-3. Botão "Enviar acesso no WhatsApp" manda a mensagem pronta.
-4. Aluno parou de pagar: toque em "Ativo" para bloquear.
+2. No painel (`/aluno/admin.html`), aba Alunos: toque em "Liberar", abra o aluno e monte as fichas.
+3. Em "Cadastro e plano": valor, vencimento, anamnese/PAR-Q (cole o que chegou no WhatsApp) e anotações privadas.
+4. Pagou a mensalidade: "Registrar" em Pagamentos já passa o vencimento para o mês seguinte.
+5. Aba Visão geral, todo dia: quem está com mensalidade vencida ou vencendo, quem está há 7 dias sem treinar,
+   quem não tem ficha, quem marcou o treino como difícil. Cada um tem botão de WhatsApp com mensagem pronta.
+6. Evolução: lance peso e medidas na avaliação. O aluno também registra o peso pelo Perfil no celular.
+7. Aluno parou de pagar: abra o aluno e toque em "Ativo · bloquear".
+
+O aluno nunca vê plano, valor, pagamentos, anamnese nem suas anotações (tabelas só do admin).
+Atualizou o SQL? Pode rodar o arquivo inteiro de novo: ele não apaga nada.
 
 Mudou arquivos do app? Troque `VERSAO` em `sw.js` para os celulares pegarem a versão nova.

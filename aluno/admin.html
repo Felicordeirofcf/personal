@@ -17,14 +17,18 @@
     .card { background: rgba(39,39,42,.45); border: 1px solid rgba(255,255,255,.06); }
     .inp { width: 100%; background: #09090b; border: 1px solid #3f3f46; border-radius: .7rem; padding: .6rem .75rem; color: #fff; outline: none; font-weight: 600; font-size: .9rem; }
     .inp:focus { border-color: #f97316; }
+    textarea.inp { min-height: 90px; font-weight: 500; }
     .btn { background: #f97316; color: #09090b; font-weight: 900; padding: .7rem 1rem; border-radius: .8rem; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; }
     .btn:disabled { opacity: .5; }
-    .btn-g { background: #27272a; color: #fff; font-weight: 800; padding: .7rem 1rem; border-radius: .8rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; }
+    .btn-g { background: #27272a; color: #fff; font-weight: 800; padding: .6rem .9rem; border-radius: .8rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; display: inline-block; }
     .lbl { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .12em; color: #71717a; }
+    .chip { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: .15rem .5rem; white-space: nowrap; }
+    .tab { padding: .55rem .9rem; border-radius: .7rem; font-weight: 800; font-size: .8rem; color: #a1a1aa; }
+    .tab.on { background: #f97316; color: #09090b; }
   </style>
 </head>
 <body class="font-sans text-zinc-100 antialiased">
-  <div id="app" class="max-w-5xl mx-auto p-4 sm:p-6"></div>
+  <div id="app" class="max-w-5xl mx-auto p-4 sm:p-6 pb-16"></div>
   <div id="toast" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-[200] bg-orange-500 text-zinc-950 font-extrabold px-5 py-2.5 rounded-full shadow-lg text-sm"></div>
 
 <script>
@@ -32,51 +36,135 @@
   'use strict';
   var CFG = window.AREA_CONFIG || {};
   var DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+  var EMO = ['', '😫', '😕', '🙂', '😀', '🔥'];
   var DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
   var sb = DEMO ? null : window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
   var $app = document.getElementById('app');
 
-  var S = { tela: 'login', alunos: [], alunoSel: null, fichas: [], editando: null, ultimos: {} };
+  var S = {
+    tela: 'login', aba: 'geral', busca: '', filtro: 'todos',
+    alunos: [], gestao: {}, hist: [], nFichas: {}, pagMes: [],
+    alunoSel: null, sub: 'fichas', fichas: [], medidas: [], pagamentos: [], editando: null
+  };
 
+  // ---------- utilidades ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function toast(m) { var t = document.getElementById('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add('hidden'); }, 2600); }
   function soNumeros(s) { return String(s || '').replace(/\D/g, ''); }
   function linkAluno() { return location.origin + '/aluno/'; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function isoDia(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function hojeISO() { return isoDia(new Date()); }
+  function dataDeISO(iso) { var p = String(iso).slice(0, 10).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function diasAte(iso) { return Math.round((dataDeISO(iso) - dataDeISO(hojeISO())) / 864e5); }
+  function maisUmMes(iso) {
+    var d = dataDeISO(iso), dia = d.getDate();
+    var n = new Date(d.getFullYear(), d.getMonth() + 1, 1);
+    var ult = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
+    n.setDate(Math.min(dia, ult)); return isoDia(n);
+  }
+  function br(iso) { return iso ? dataDeISO(iso).toLocaleDateString('pt-BR') : '—'; }
+  function brHora(iso) { var d = new Date(iso); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function reais(v) { return 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(v) { if (v === '' || v == null) return null; var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+  function primeiro(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
+  function wa(numero, msg) { var w = soNumeros(numero); if (!w) return ''; if (w.length <= 11) w = '55' + w; return 'https://wa.me/' + w + '?text=' + encodeURIComponent(msg); }
+  function porId(id) { return S.alunos.find(function (a) { return String(a.id) === String(id); }); }
+  function todos(sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); }
+  function liga(id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; }
 
-  // ---------- Demonstração em memória ----------
-  var demoId = 100;
-  var DEMO_DB = {
+  // ---------- demonstração em memória ----------
+  var demoId = 1000;
+  function diasAtras(n, h) { var d = new Date(); d.setDate(d.getDate() - n); d.setHours(h || 7, 30, 0, 0); return d.toISOString(); }
+  function dataAtras(n) { var d = new Date(); d.setDate(d.getDate() - n); return isoDia(d); }
+  var DB = {
     alunos: [
-      { id: 'a1', nome: 'Aluno Teste', email: 'aluno@exemplo.com', whatsapp: '21999999999', ativo: true, criado_em: new Date().toISOString() },
-      { id: 'a2', nome: 'Nova Aluna', email: 'nova@exemplo.com', whatsapp: '', ativo: false, criado_em: new Date().toISOString() }
+      { id: 'a1', nome: 'Ana Souza', email: 'ana@exemplo.com', whatsapp: '21999990001', objetivo: 'Emagrecer 6 kg', ativo: true, criado_em: diasAtras(40) },
+      { id: 'a2', nome: 'Bruno Lima', email: 'bruno@exemplo.com', whatsapp: '21999990002', objetivo: 'Ganhar massa', ativo: true, criado_em: diasAtras(25) },
+      { id: 'a3', nome: 'Carla Dias', email: 'carla@exemplo.com', whatsapp: '21999990003', objetivo: '', ativo: true, criado_em: diasAtras(3) },
+      { id: 'a4', nome: 'Diego Alves', email: 'diego@exemplo.com', whatsapp: '21999990004', objetivo: '', ativo: false, criado_em: diasAtras(0) }
+    ],
+    gestao: {
+      a1: { aluno_id: 'a1', plano: 'Consultoria mensal', valor: 150, inicio: dataAtras(40), vencimento: dataAtras(-12), anamnese: 'Sem lesões. Treina 4x por semana.', anotacoes: 'Prefere treinar cedo.' },
+      a2: { aluno_id: 'a2', plano: 'Consultoria mensal', valor: 150, inicio: dataAtras(25), vencimento: dataAtras(3), anamnese: '', anotacoes: '' },
+      a3: { aluno_id: 'a3', plano: 'Primeiro mês', valor: 80, inicio: dataAtras(3), vencimento: dataAtras(-27), anamnese: '', anotacoes: '' }
+    },
+    hist: [
+      { aluno_id: 'a1', titulo: 'Treino A · Inferiores', sensacao: 5, comentario: 'Subi a carga no agachamento!', concluido_em: diasAtras(0, 7) },
+      { aluno_id: 'a1', titulo: 'Treino B · Superiores', sensacao: 4, comentario: '', concluido_em: diasAtras(2, 7) },
+      { aluno_id: 'a1', titulo: 'Treino A · Inferiores', sensacao: 3, comentario: '', concluido_em: diasAtras(5, 7) },
+      { aluno_id: 'a1', titulo: 'Treino B · Superiores', sensacao: 4, comentario: '', concluido_em: diasAtras(9, 7) },
+      { aluno_id: 'a2', titulo: 'Treino Full body', sensacao: 2, comentario: 'Senti o joelho no afundo.', concluido_em: diasAtras(9, 19) }
     ],
     fichas: [
       { id: 1, aluno_id: 'a1', titulo: 'Treino A · Inferiores', dia_semana: 'Segunda', observacao: 'Aqueça 5 min.', exercicios: [
         { nome: 'Agachamento livre', series: '4', reps: '10-12', carga: 'RIR 2', descanso: '90s', video_url: '', dica: '' },
-        { nome: 'Leg press 45°', series: '3', reps: '12', carga: '', descanso: '60s', video_url: '', dica: '' }
-      ] }
+        { nome: 'Leg press 45°', series: '3', reps: '12', carga: '', descanso: '60s', video_url: '', dica: '' }] },
+      { id: 2, aluno_id: 'a1', titulo: 'Treino B · Superiores', dia_semana: 'Quarta', observacao: '', exercicios: [{ nome: 'Supino com halteres', series: '4', reps: '10', carga: '', descanso: '90s', video_url: '', dica: '' }] },
+      { id: 3, aluno_id: 'a2', titulo: 'Treino Full body', dia_semana: 'Terça', observacao: '', exercicios: [{ nome: 'Afundo', series: '3', reps: '12', carga: '', descanso: '60s', video_url: '', dica: '' }] }
+    ],
+    medidas: [
+      { id: 1, aluno_id: 'a1', data: dataAtras(40), peso: 78.4, gordura: 31, cintura: 92, quadril: 108, braco: 31, coxa: 61, obs: 'Início' },
+      { id: 2, aluno_id: 'a1', data: dataAtras(10), peso: 75.9, gordura: 29.5, cintura: 88, quadril: 106, braco: 30.5, coxa: 60, obs: '' }
+    ],
+    pagamentos: [
+      { id: 1, aluno_id: 'a1', valor: 80, pago_em: dataAtras(40), referencia: '1º mês', forma: 'Pix' },
+      { id: 2, aluno_id: 'a1', valor: 150, pago_em: dataAtras(12), referencia: '2º mês', forma: 'Pix' },
+      { id: 3, aluno_id: 'a2', valor: 80, pago_em: dataAtras(25), referencia: '1º mês', forma: 'Pix' },
+      { id: 4, aluno_id: 'a3', valor: 80, pago_em: dataAtras(3), referencia: '1º mês', forma: 'Pix' }
     ]
   };
 
-  // ---------- Dados ----------
-  async function carregarAlunos() {
-    if (DEMO) { S.alunos = DEMO_DB.alunos; return; }
-    var r = await sb.from('alunos').select('*').order('criado_em', { ascending: false });
-    S.alunos = r.data || [];
-    var h = await sb.from('historico').select('aluno_id, concluido_em').order('concluido_em', { ascending: false }).limit(500);
-    S.ultimos = {};
-    (h.data || []).forEach(function (x) { if (!S.ultimos[x.aluno_id]) S.ultimos[x.aluno_id] = x.concluido_em; });
-  }
-  async function carregarFichas(alunoId) {
-    if (DEMO) { S.fichas = DEMO_DB.fichas.filter(function (f) { return f.aluno_id === alunoId; }); return; }
-    var r = await sb.from('fichas').select('*, exercicios(*)').eq('aluno_id', alunoId).order('criado_em');
-    S.fichas = (r.data || []).map(function (f) { f.exercicios = (f.exercicios || []).sort(function (a, b) { return a.ordem - b.ordem; }); return f; });
-  }
-  async function salvarFicha(f) {
-    var exs = f.exercicios.filter(function (e) { return e.nome.trim(); });
+  // ---------- dados ----------
+  function inicioMesISO() { var d = new Date(); return isoDia(new Date(d.getFullYear(), d.getMonth(), 1)); }
+
+  async function carregarTudo() {
     if (DEMO) {
-      if (f.id) { DEMO_DB.fichas = DEMO_DB.fichas.map(function (x) { return x.id === f.id ? Object.assign({}, f, { exercicios: exs }) : x; }); }
-      else DEMO_DB.fichas.push(Object.assign({}, f, { id: ++demoId, exercicios: exs }));
+      S.alunos = DB.alunos;
+      S.gestao = DB.gestao;
+      S.hist = DB.hist.slice().sort(function (a, b) { return a.concluido_em < b.concluido_em ? 1 : -1; });
+      S.nFichas = {}; DB.fichas.forEach(function (f) { S.nFichas[f.aluno_id] = (S.nFichas[f.aluno_id] || 0) + 1; });
+      S.pagMes = DB.pagamentos.filter(function (p) { return p.pago_em >= inicioMesISO(); });
+      return;
+    }
+    var r = await Promise.all([
+      sb.from('alunos').select('*').order('criado_em', { ascending: false }),
+      sb.from('alunos_gestao').select('*'),
+      sb.from('historico').select('aluno_id, ficha_id, titulo, sensacao, comentario, concluido_em').order('concluido_em', { ascending: false }).limit(1500),
+      sb.from('fichas').select('id, aluno_id'),
+      sb.from('pagamentos').select('*').gte('pago_em', inicioMesISO())
+    ]);
+    var erro = r.find(function (x) { return x.error; });
+    if (erro) toast('Erro ao carregar: ' + erro.error.message);
+    S.alunos = r[0].data || [];
+    S.gestao = {}; (r[1].data || []).forEach(function (g) { S.gestao[g.aluno_id] = g; });
+    S.hist = r[2].data || [];
+    S.nFichas = {}; (r[3].data || []).forEach(function (f) { S.nFichas[f.aluno_id] = (S.nFichas[f.aluno_id] || 0) + 1; });
+    S.pagMes = r[4].data || [];
+  }
+
+  async function carregarAluno(id) {
+    if (DEMO) {
+      S.fichas = DB.fichas.filter(function (f) { return f.aluno_id === id; });
+      S.medidas = DB.medidas.filter(function (m) { return m.aluno_id === id; }).sort(function (a, b) { return a.data < b.data ? 1 : -1; });
+      S.pagamentos = DB.pagamentos.filter(function (p) { return p.aluno_id === id; }).sort(function (a, b) { return a.pago_em < b.pago_em ? 1 : -1; });
+      return;
+    }
+    var r = await Promise.all([
+      sb.from('fichas').select('*, exercicios(*)').eq('aluno_id', id).order('criado_em'),
+      sb.from('medidas').select('*').eq('aluno_id', id).order('data', { ascending: false }),
+      sb.from('pagamentos').select('*').eq('aluno_id', id).order('pago_em', { ascending: false })
+    ]);
+    S.fichas = (r[0].data || []).map(function (f) { f.exercicios = (f.exercicios || []).sort(function (a, b) { return a.ordem - b.ordem; }); return f; });
+    S.medidas = r[1].data || [];
+    S.pagamentos = r[2].data || [];
+  }
+
+  async function salvarFicha(f) {
+    var exs = f.exercicios.filter(function (e) { return (e.nome || '').trim(); });
+    if (DEMO) {
+      if (f.id) DB.fichas = DB.fichas.map(function (x) { return x.id === f.id ? Object.assign({}, f, { exercicios: exs }) : x; });
+      else DB.fichas.push(Object.assign({}, f, { id: ++demoId, exercicios: exs }));
       return true;
     }
     var dados = { aluno_id: f.aluno_id, titulo: f.titulo, dia_semana: f.dia_semana, observacao: f.observacao || null, atualizado_em: new Date().toISOString() };
@@ -93,22 +181,127 @@
     return true;
   }
   async function apagarFicha(id) {
-    if (DEMO) { DEMO_DB.fichas = DEMO_DB.fichas.filter(function (f) { return f.id !== id; }); return; }
-    await sb.from('fichas').delete().eq('id', id);
+    if (DEMO) { DB.fichas = DB.fichas.filter(function (f) { return f.id !== id; }); return; }
+    var r = await sb.from('fichas').delete().eq('id', id);
+    if (r.error) toast('Erro: ' + r.error.message);
   }
   async function mudarAtivo(a) {
-    if (DEMO) { a.ativo = !a.ativo; return; }
-    var r = await sb.from('alunos').update({ ativo: !a.ativo }).eq('id', a.id);
-    if (r.error) return toast('Erro: ' + r.error.message);
+    if (!DEMO) {
+      var r = await sb.from('alunos').update({ ativo: !a.ativo }).eq('id', a.id);
+      if (r.error) return toast('Erro: ' + r.error.message);
+    }
     a.ativo = !a.ativo;
+    toast(a.ativo ? 'Acesso liberado.' : 'Acesso bloqueado.');
+  }
+  async function salvarCadastro(a, dadosAluno, dadosGestao) {
+    dadosGestao.aluno_id = a.id;
+    if (DEMO) {
+      Object.assign(a, dadosAluno);
+      DB.gestao[a.id] = Object.assign({}, DB.gestao[a.id] || {}, dadosGestao);
+      return true;
+    }
+    var r1 = await sb.from('alunos').update(dadosAluno).eq('id', a.id);
+    if (r1.error) { toast('Erro: ' + r1.error.message); return false; }
+    dadosGestao.atualizado_em = new Date().toISOString();
+    var r2 = await sb.from('alunos_gestao').upsert(dadosGestao).select().single();
+    if (r2.error) { toast('Erro: ' + r2.error.message); return false; }
+    Object.assign(a, dadosAluno);
+    S.gestao[a.id] = r2.data;
+    return true;
+  }
+  async function registrarPagamento(a, pag, avancar) {
+    pag.aluno_id = a.id;
+    var g = S.gestao[a.id] || {};
+    var novoVenc = avancar ? maisUmMes(g.vencimento || pag.pago_em) : null;
+    if (DEMO) {
+      DB.pagamentos.push(Object.assign({ id: ++demoId }, pag));
+      if (novoVenc) DB.gestao[a.id] = Object.assign({ aluno_id: a.id }, DB.gestao[a.id] || {}, { vencimento: novoVenc });
+      return true;
+    }
+    var r = await sb.from('pagamentos').insert(pag);
+    if (r.error) { toast('Erro: ' + r.error.message); return false; }
+    if (novoVenc) {
+      var r2 = await sb.from('alunos_gestao').upsert({ aluno_id: a.id, vencimento: novoVenc, atualizado_em: new Date().toISOString() });
+      if (r2.error) toast('Pagamento salvo, mas o vencimento não mudou: ' + r2.error.message);
+    }
+    return true;
+  }
+  async function apagarPagamento(id) {
+    if (DEMO) { DB.pagamentos = DB.pagamentos.filter(function (p) { return p.id !== id; }); return; }
+    var r = await sb.from('pagamentos').delete().eq('id', id);
+    if (r.error) toast('Erro: ' + r.error.message);
+  }
+  async function salvarMedida(m) {
+    if (DEMO) { DB.medidas.push(Object.assign({ id: ++demoId }, m)); return true; }
+    var r = await sb.from('medidas').insert(m);
+    if (r.error) { toast('Erro: ' + r.error.message); return false; }
+    return true;
+  }
+  async function apagarMedida(id) {
+    if (DEMO) { DB.medidas = DB.medidas.filter(function (m) { return m.id !== id; }); return; }
+    var r = await sb.from('medidas').delete().eq('id', id);
+    if (r.error) toast('Erro: ' + r.error.message);
   }
 
-  // ---------- Telas ----------
+  // ---------- números de cada aluno ----------
+  function info(a) {
+    var h = S.hist.filter(function (x) { return x.aluno_id === a.id; });
+    var agora = Date.now();
+    var d7 = h.filter(function (x) { return agora - new Date(x.concluido_em) <= 7 * 864e5; }).length;
+    var d30l = h.filter(function (x) { return agora - new Date(x.concluido_em) <= 30 * 864e5; });
+    var sens = d30l.filter(function (x) { return x.sensacao; });
+    var g = S.gestao[a.id] || {};
+    var ult = h[0] ? h[0].concluido_em : null;
+    return {
+      hist: h, ult: ult, d7: d7, d30: d30l.length,
+      mediaSens: sens.length ? sens.reduce(function (s, x) { return s + x.sensacao; }, 0) / sens.length : null,
+      semTreino: ult ? Math.floor((agora - new Date(ult)) / 864e5) : null,
+      diasCadastro: Math.floor((agora - new Date(a.criado_em)) / 864e5),
+      fichas: S.nFichas[a.id] || 0,
+      g: g,
+      venc: g.vencimento ? diasAte(g.vencimento) : null
+    };
+  }
+
+  function alertas(a) {
+    var i = info(a), lista = [], nome = primeiro(a.nome);
+    if (!a.ativo) {
+      lista.push({ peso: 1, txt: 'Aguardando liberação', tom: 'laranja', acao: 'liberar' });
+      return lista;
+    }
+    if (i.venc !== null && i.venc < 0) lista.push({ peso: 2, txt: 'Mensalidade vencida há ' + (-i.venc) + (i.venc === -1 ? ' dia' : ' dias'), tom: 'vermelho',
+      msg: 'Oi ' + nome + '! Passando para lembrar da mensalidade da consultoria, que venceu em ' + br(i.g.vencimento) + '. Qualquer coisa me chama por aqui.' });
+    else if (i.venc !== null && i.venc <= 5) lista.push({ peso: 4, txt: i.venc === 0 ? 'Mensalidade vence hoje' : 'Mensalidade vence em ' + i.venc + (i.venc === 1 ? ' dia' : ' dias'), tom: 'laranja',
+      msg: 'Oi ' + nome + '! Sua mensalidade da consultoria vence em ' + br(i.g.vencimento) + '. Quer que eu mande o Pix?' });
+    if (!i.fichas) lista.push({ peso: 3, txt: 'Sem ficha montada', tom: 'laranja', acao: 'ficha' });
+    else if ((i.semTreino === null && i.diasCadastro >= 7) || (i.semTreino !== null && i.semTreino >= 7))
+      lista.push({ peso: 3, txt: i.semTreino === null ? 'Ainda não registrou treino' : 'Sem treinar há ' + i.semTreino + ' dias', tom: 'vermelho',
+        msg: 'Oi ' + nome + '! Senti sua falta nos treinos esta semana. Está tudo bem? Se quiser, ajusto a ficha para caber na sua rotina.' });
+    var u = i.hist[0];
+    if (u && u.sensacao && u.sensacao <= 2 && Date.now() - new Date(u.concluido_em) <= 10 * 864e5)
+      lista.push({ peso: 5, txt: 'Último treino foi difícil ' + EMO[u.sensacao] + (u.comentario ? ': "' + u.comentario + '"' : ''), tom: 'laranja',
+        msg: 'Oi ' + nome + '! Vi que o último treino (' + u.titulo + ') foi puxado. Como você está? Me conta para eu ajustar.' });
+    if (!i.g.vencimento) lista.push({ peso: 6, txt: 'Sem data de vencimento cadastrada', tom: 'cinza', acao: 'cadastro' });
+    return lista;
+  }
+
+  function chip(txt, tom) {
+    var c = { verde: 'bg-green-500/15 text-green-400', vermelho: 'bg-red-500/15 text-red-400', laranja: 'bg-orange-500/15 text-orange-400', cinza: 'bg-zinc-700/60 text-zinc-300', cheio: 'bg-orange-500 text-zinc-950' }[tom || 'cinza'];
+    return '<span class="chip ' + c + '">' + esc(txt) + '</span>';
+  }
+  function chipVenc(i) {
+    if (i.venc === null) return '';
+    if (i.venc < 0) return chip('Vencido', 'vermelho');
+    if (i.venc <= 5) return chip('Vence ' + (i.venc === 0 ? 'hoje' : 'em ' + i.venc + 'd'), 'laranja');
+    return chip('Pago até ' + br(i.g.vencimento).slice(0, 5), 'verde');
+  }
+
+  // ---------- login ----------
   function telaLogin() {
     $app.innerHTML = '<div class="min-h-[80vh] flex flex-col justify-center max-w-sm mx-auto">' +
       '<img src="/aluno/icon-192.png" class="w-14 h-14 rounded-2xl mb-4" alt="">' +
-      '<h1 class="text-2xl font-black">Painel do Personal</h1><p class="text-zinc-400 text-sm mb-6">Monte as fichas dos seus alunos.</p>' +
-      (DEMO ? '<div class="card rounded-xl p-3 text-sm text-zinc-300 mb-4">Versão de teste: os dados ficam só nesta aba e somem ao recarregar.</div>' : '') +
+      '<h1 class="text-2xl font-black">Painel do Personal</h1><p class="text-zinc-400 text-sm mb-6">Seus alunos, fichas, treinos e mensalidades.</p>' +
+      (DEMO ? '<div class="card rounded-xl p-3 text-sm text-zinc-300 mb-4">Versão de teste: alunos de exemplo. O que você mudar some ao recarregar.</div>' : '') +
       '<form id="f" class="flex flex-col gap-3"><input id="e" type="email" class="inp" placeholder="E-mail" ' + (DEMO ? '' : 'required') + '>' +
       '<input id="s" type="password" class="inp" placeholder="Senha" ' + (DEMO ? '' : 'required') + '><button class="btn">Entrar</button></form></div>';
     document.getElementById('f').onsubmit = async function (ev) {
@@ -122,42 +315,116 @@
       await abrirPainel();
     };
   }
+  async function abrirPainel() { await carregarTudo(); S.tela = 'painel'; render(); }
 
-  async function abrirPainel() {
-    await carregarAlunos();
-    S.tela = 'painel';
-    render();
+  // ---------- visão geral ----------
+  function abaGeral() {
+    var ativos = S.alunos.filter(function (a) { return a.ativo; });
+    var pend = S.alunos.length - ativos.length;
+    var treinaram = ativos.filter(function (a) { return info(a).d7 > 0; }).length;
+    var treinos7 = S.hist.filter(function (x) { return Date.now() - new Date(x.concluido_em) <= 7 * 864e5; }).length;
+    var vencidos = ativos.filter(function (a) { var i = info(a); return i.venc !== null && i.venc < 0; }).length;
+    var previsto = ativos.reduce(function (s, a) { return s + Number((S.gestao[a.id] || {}).valor || 0); }, 0);
+    var recebido = S.pagMes.reduce(function (s, p) { return s + Number(p.valor || 0); }, 0);
+
+    function metrica(rot, val, sub, tom) {
+      return '<div class="card rounded-2xl p-4"><p class="lbl">' + rot + '</p><p class="text-3xl font-black mt-1 ' + (tom || '') + '">' + val + '</p><p class="text-xs text-zinc-500 mt-1">' + sub + '</p></div>';
+    }
+    var html = '<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">' +
+      metrica('Alunos ativos', ativos.length, pend ? pend + ' aguardando liberação' : 'nenhum aguardando', '') +
+      metrica('Treinaram em 7 dias', treinaram + '<span class="text-lg text-zinc-500">/' + ativos.length + '</span>', treinos7 + ' treinos concluídos', treinaram < ativos.length ? 'text-orange-400' : 'text-green-400') +
+      metrica('Recebido no mês', reais(recebido).replace(',00', ''), 'previsto por mês: ' + reais(previsto).replace(',00', ''), 'text-green-400') +
+      metrica('Mensalidades vencidas', vencidos, vencidos ? 'veja a lista abaixo' : 'tudo em dia', vencidos ? 'text-red-400' : '') +
+      '</div>';
+
+    var itens = [];
+    S.alunos.forEach(function (a) { alertas(a).forEach(function (al) { itens.push({ a: a, al: al }); }); });
+    itens.sort(function (x, y) { return x.al.peso - y.al.peso; });
+    html += '<div class="grid lg:grid-cols-2 gap-4"><div class="card rounded-2xl p-4"><p class="lbl mb-3">Precisam de você (' + itens.length + ')</p>';
+    if (!itens.length) html += '<p class="text-sm text-zinc-400">Tudo em dia. Nenhum aluno precisa de atenção agora.</p>';
+    itens.slice(0, 25).forEach(function (it) {
+      var botao = it.al.acao === 'liberar' ? '<button data-liberar="' + esc(it.a.id) + '" class="btn !py-1.5 !px-3 !text-[10px]">Liberar</button>'
+        : it.al.msg && wa(it.a.whatsapp, it.al.msg) ? '<a target="_blank" rel="noopener" href="' + esc(wa(it.a.whatsapp, it.al.msg)) + '" class="btn-g !bg-green-600 !py-1.5 !px-3 !text-[10px]">WhatsApp</a>'
+        : '';
+      html += '<div class="flex items-center justify-between gap-2 py-2.5 border-b border-white/5 last:border-0">' +
+        '<button data-abrir="' + esc(it.a.id) + '" data-sub="' + (it.al.acao === 'cadastro' ? 'cadastro' : 'fichas') + '" class="text-left min-w-0"><p class="font-extrabold text-sm truncate">' + esc(it.a.nome || it.a.email) + '</p>' +
+        '<p class="text-xs ' + (it.al.tom === 'vermelho' ? 'text-red-400' : it.al.tom === 'laranja' ? 'text-orange-400' : 'text-zinc-400') + ' truncate">' + esc(it.al.txt) + '</p></button>' + botao + '</div>';
+    });
+    html += '</div><div class="card rounded-2xl p-4"><p class="lbl mb-3">Últimos treinos</p>';
+    if (!S.hist.length) html += '<p class="text-sm text-zinc-400">Quando um aluno concluir um treino, aparece aqui com a nota e o comentário dele.</p>';
+    S.hist.slice(0, 15).forEach(function (h) {
+      var a = porId(h.aluno_id) || {};
+      html += '<button data-abrir="' + esc(h.aluno_id) + '" data-sub="historico" class="w-full text-left flex gap-3 py-2.5 border-b border-white/5 last:border-0">' +
+        '<span class="text-2xl leading-none">' + (EMO[h.sensacao] || '✅') + '</span><span class="min-w-0 flex-1"><span class="block text-sm font-extrabold truncate">' + esc(primeiro(a.nome) || 'Aluno') + ' · ' + esc(h.titulo) + '</span>' +
+        (h.comentario ? '<span class="block text-xs text-zinc-300">"' + esc(h.comentario) + '"</span>' : '') +
+        '<span class="block text-[11px] text-zinc-500">' + brHora(h.concluido_em) + '</span></span></button>';
+    });
+    html += '</div></div>';
+    return html;
   }
 
-  function listaAlunos() {
-    var pend = S.alunos.filter(function (a) { return !a.ativo; }).length;
-    var html = '<div class="card rounded-2xl p-4"><div class="flex justify-between items-center mb-3"><p class="lbl">Alunos (' + S.alunos.length + ')</p>' +
-      (pend ? '<span class="text-[10px] font-black bg-orange-500 text-zinc-950 rounded-full px-2 py-0.5">' + pend + ' aguardando</span>' : '') + '</div>';
-    if (!S.alunos.length) html += '<p class="text-sm text-zinc-500">Nenhum aluno ainda. Mande o link <b>' + esc(linkAluno()) + '</b> e peça para tocar em "Primeiro acesso".</p>';
-    S.alunos.forEach(function (a) {
-      var sel = S.alunoSel && S.alunoSel.id === a.id;
-      var ult = S.ultimos[a.id] ? new Date(S.ultimos[a.id]).toLocaleDateString('pt-BR') : '—';
-      html += '<div class="rounded-xl p-3 mb-2 cursor-pointer ' + (sel ? 'bg-orange-500/10 border border-orange-500/30' : 'bg-zinc-900 border border-white/5') + '" data-aluno="' + esc(a.id) + '">' +
-        '<div class="flex justify-between items-start gap-2"><div class="min-w-0"><p class="font-extrabold truncate">' + esc(a.nome || '(sem nome)') + '</p>' +
-        '<p class="text-xs text-zinc-500 truncate">' + esc(a.email) + '</p><p class="text-[11px] text-zinc-500">Último treino: ' + ult + '</p></div>' +
-        '<button data-ativo="' + esc(a.id) + '" class="shrink-0 text-[10px] font-black uppercase rounded-lg px-2 py-1 ' + (a.ativo ? 'bg-green-500/15 text-green-400' : 'bg-orange-500 text-zinc-950') + '">' + (a.ativo ? 'Ativo' : 'Liberar') + '</button></div></div>';
+  // ---------- lista de alunos ----------
+  function abaAlunos() {
+    var filtros = [['todos', 'Todos'], ['ativos', 'Ativos'], ['aguardando', 'Aguardando'], ['atencao', 'Precisam de você'], ['vencidos', 'Vencidos']];
+    var b = S.busca.toLowerCase();
+    var lista = S.alunos.filter(function (a) {
+      if (b && ((a.nome || '') + ' ' + (a.email || '') + ' ' + (a.whatsapp || '')).toLowerCase().indexOf(b) < 0) return false;
+      var i = info(a);
+      if (S.filtro === 'ativos') return a.ativo;
+      if (S.filtro === 'aguardando') return !a.ativo;
+      if (S.filtro === 'atencao') return alertas(a).some(function (x) { return x.tom !== 'cinza'; });
+      if (S.filtro === 'vencidos') return a.ativo && i.venc !== null && i.venc < 0;
+      return true;
+    });
+    var html = '<div class="flex flex-col sm:flex-row gap-2 mb-3"><input id="busca" class="inp" placeholder="Buscar por nome, e-mail ou WhatsApp" value="' + esc(S.busca) + '">' +
+      '<div class="flex gap-1 overflow-x-auto">' + filtros.map(function (f) { return '<button data-filtro="' + f[0] + '" class="tab ' + (S.filtro === f[0] ? 'on' : '') + ' shrink-0">' + f[1] + '</button>'; }).join('') + '</div></div>';
+    if (!S.alunos.length) return html + '<div class="card rounded-2xl p-6 text-sm text-zinc-400">Nenhum aluno ainda. Mande o link <b>' + esc(linkAluno()) + '</b> e peça para tocar em "Primeiro acesso". Ele aparece aqui para você liberar.</div>';
+    if (!lista.length) html += '<div class="card rounded-2xl p-6 text-sm text-zinc-400">Nenhum aluno neste filtro.</div>';
+    html += '<div class="grid sm:grid-cols-2 gap-3">';
+    lista.forEach(function (a) {
+      var i = info(a);
+      html += '<div data-abrir="' + esc(a.id) + '" class="card rounded-2xl p-4 cursor-pointer hover:border-orange-500/40">' +
+        '<div class="flex justify-between gap-2 items-start"><div class="min-w-0"><p class="font-black truncate">' + esc(a.nome || '(sem nome)') + '</p><p class="text-xs text-zinc-500 truncate">' + esc(a.objetivo || a.email) + '</p></div>' +
+        (a.ativo ? chip('Ativo', 'verde') : '<button data-liberar="' + esc(a.id) + '" class="btn !py-1 !px-2 !text-[10px]">Liberar</button>') + '</div>' +
+        '<div class="flex flex-wrap gap-1.5 mt-3">' + chip(i.d7 + ' treino' + (i.d7 === 1 ? '' : 's') + ' em 7d', i.d7 ? 'verde' : (a.ativo ? 'vermelho' : 'cinza')) +
+        chip('Último: ' + (i.ult ? (i.semTreino === 0 ? 'hoje' : 'há ' + i.semTreino + 'd') : 'nunca'), 'cinza') + chip(i.fichas + ' ficha' + (i.fichas === 1 ? '' : 's'), i.fichas ? 'cinza' : 'laranja') + chipVenc(i) +
+        (i.mediaSens ? chip('Nota ' + EMO[Math.round(i.mediaSens)], 'cinza') : '') + '</div></div>';
     });
     return html + '</div>';
   }
 
-  function painelAluno() {
-    var a = S.alunoSel;
-    if (!a) return '<div class="card rounded-2xl p-8 text-center text-zinc-400">Escolha um aluno para ver e montar as fichas.</div>';
-    var wz = soNumeros(a.whatsapp);
-    var msg = 'Oi ' + (a.nome || '').split(' ')[0] + '! Seu treino já está na área do aluno: ' + linkAluno() + ' Entre com seu e-mail e senha. Dica: coloque na tela do celular para abrir como app.';
-    var html = '<div class="card rounded-2xl p-4 mb-4 flex flex-wrap gap-3 items-center justify-between">' +
-      '<div><p class="text-lg font-black">' + esc(a.nome || '(sem nome)') + '</p><p class="text-xs text-zinc-500">' + esc(a.email) + (a.whatsapp ? ' · ' + esc(a.whatsapp) : '') + '</p></div>' +
-      '<div class="flex gap-2">' +
-        (wz ? '<a target="_blank" rel="noopener" href="https://wa.me/' + (wz.length <= 11 ? '55' + wz : wz) + '?text=' + encodeURIComponent(msg) + '" class="btn-g !bg-green-600">Enviar acesso no WhatsApp</a>' : '') +
-        '<button id="bNova" class="btn">+ Nova ficha</button></div></div>';
-    if (!S.fichas.length) html += '<div class="card rounded-2xl p-6 text-zinc-400 text-sm">Nenhuma ficha. Toque em "+ Nova ficha".</div>';
-    S.fichas.forEach(function (f) {
-      html += '<div class="card rounded-2xl p-4 mb-3"><div class="flex justify-between items-start gap-2"><div>' +
+  // ---------- aluno ----------
+  function detalheAluno() {
+    var a = S.alunoSel, i = info(a), nome = primeiro(a.nome);
+    var msgAcesso = 'Oi ' + nome + '! Seu treino já está na área do aluno: ' + linkAluno() + ' Entre com seu e-mail e senha. Dica: coloque na tela do celular para abrir como app.';
+    var subs = [['fichas', 'Fichas'], ['historico', 'Treinos'], ['evolucao', 'Evolução'], ['cadastro', 'Cadastro e plano']];
+    var html = '<button id="bVoltar" class="text-sm font-extrabold text-zinc-400 mb-3">← Alunos</button>' +
+      '<div class="card rounded-2xl p-4 mb-3"><div class="flex flex-wrap gap-3 justify-between items-start"><div class="min-w-0">' +
+      '<p class="text-xl font-black">' + esc(a.nome || '(sem nome)') + '</p><p class="text-xs text-zinc-500 break-all">' + esc(a.email) + (a.whatsapp ? ' · ' + esc(a.whatsapp) : '') + '</p>' +
+      (a.objetivo ? '<p class="text-sm text-zinc-300 mt-1">🎯 ' + esc(a.objetivo) + '</p>' : '') + '</div>' +
+      '<div class="flex flex-wrap gap-2">' +
+        '<button id="bAtivo" class="' + (a.ativo ? 'btn-g !text-green-400' : 'btn') + '">' + (a.ativo ? 'Ativo · bloquear' : 'Liberar acesso') + '</button>' +
+        (wa(a.whatsapp, msgAcesso) ? '<a target="_blank" rel="noopener" href="' + esc(wa(a.whatsapp, msgAcesso)) + '" class="btn-g !bg-green-600">Mandar acesso</a>' : '') +
+        (wa(a.whatsapp, 'Oi ' + nome + '!') ? '<a target="_blank" rel="noopener" href="' + esc(wa(a.whatsapp, 'Oi ' + nome + '!')) + '" class="btn-g">Conversar</a>' : '') +
+      '</div></div>' +
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">' +
+        '<div class="bg-zinc-900 rounded-xl p-3"><p class="lbl">7 dias</p><p class="text-xl font-black">' + i.d7 + ' <span class="text-xs text-zinc-500">treinos</span></p></div>' +
+        '<div class="bg-zinc-900 rounded-xl p-3"><p class="lbl">30 dias</p><p class="text-xl font-black">' + i.d30 + ' <span class="text-xs text-zinc-500">treinos</span></p></div>' +
+        '<div class="bg-zinc-900 rounded-xl p-3"><p class="lbl">Nota média</p><p class="text-xl font-black">' + (i.mediaSens ? EMO[Math.round(i.mediaSens)] + ' ' + i.mediaSens.toFixed(1) : '—') + '</p></div>' +
+        '<div class="bg-zinc-900 rounded-xl p-3"><p class="lbl">Mensalidade</p><p class="text-sm font-black mt-1">' + (i.g.vencimento ? (i.venc < 0 ? '<span class="text-red-400">Venceu ' + br(i.g.vencimento) + '</span>' : 'Até ' + br(i.g.vencimento)) : '—') + '</p></div>' +
+      '</div>';
+    var al = alertas(a).filter(function (x) { return x.acao !== 'liberar'; });
+    if (al.length) html += '<div class="flex flex-wrap gap-1.5 mt-3">' + al.map(function (x) { return chip(x.txt, x.tom); }).join('') + '</div>';
+    html += '</div><div class="flex gap-1 mb-3 overflow-x-auto">' + subs.map(function (s) { return '<button data-sub2="' + s[0] + '" class="tab shrink-0 ' + (S.sub === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div>';
+    html += S.sub === 'historico' ? subHistorico(a, i) : S.sub === 'evolucao' ? subEvolucao(a) : S.sub === 'cadastro' ? subCadastro(a, i) : subFichas();
+    return html;
+  }
+
+  function subFichas() {
+    var html = '<div class="flex justify-between items-center mb-3"><p class="lbl">Fichas (' + S.fichas.length + ')</p><button id="bNova" class="btn">+ Nova ficha</button></div>';
+    if (!S.fichas.length) html += '<div class="card rounded-2xl p-6 text-zinc-400 text-sm">Nenhuma ficha. Toque em "+ Nova ficha". O aluno vê no celular assim que você salvar.</div>';
+    S.fichas.slice().sort(function (x, y) { return DIAS.indexOf(x.dia_semana) - DIAS.indexOf(y.dia_semana); }).forEach(function (f) {
+      html += '<div class="card rounded-2xl p-4 mb-3"><div class="flex justify-between items-start gap-2"><div class="min-w-0">' +
         '<span class="text-[10px] font-black uppercase text-orange-400">' + esc(f.dia_semana) + '</span><p class="font-black text-lg leading-tight">' + esc(f.titulo) + '</p>' +
         '<p class="text-xs text-zinc-500">' + f.exercicios.map(function (e) { return esc(e.nome); }).join(' · ') + '</p></div>' +
         '<div class="flex gap-2 shrink-0"><button data-editar="' + f.id + '" class="btn-g">Editar</button><button data-apagar="' + f.id + '" class="btn-g !text-red-400">Apagar</button></div></div></div>';
@@ -165,15 +432,108 @@
     return html;
   }
 
+  function subHistorico(a, i) {
+    var html = '<div class="card rounded-2xl p-4 mb-3"><p class="lbl mb-3">Treinos por semana</p><div class="flex items-end gap-2 h-24">';
+    var seg = new Date(); seg.setHours(0, 0, 0, 0); seg.setDate(seg.getDate() - ((seg.getDay() + 6) % 7));
+    var semanas = [];
+    for (var k = 7; k >= 0; k--) {
+      var ini = new Date(seg); ini.setDate(ini.getDate() - 7 * k);
+      var fim = new Date(ini); fim.setDate(fim.getDate() + 7);
+      semanas.push({ ini: ini, fim: fim });
+    }
+    semanas.forEach(function (s) { s.n = i.hist.filter(function (x) { var d = new Date(x.concluido_em); return d >= s.ini && d < s.fim; }).length; });
+    var max = Math.max(3, Math.max.apply(null, semanas.map(function (s) { return s.n; })));
+    semanas.forEach(function (s) {
+      html += '<div class="flex-1 flex flex-col items-center justify-end h-full gap-1"><span class="text-[10px] font-black text-zinc-400">' + s.n + '</span>' +
+        '<div class="w-full rounded-md ' + (s.n ? 'bg-orange-500' : 'bg-zinc-800') + '" style="height:' + Math.max(4, Math.round(s.n / max * 56)) + 'px"></div>' +
+        '<span class="text-[9px] text-zinc-500">' + pad(s.ini.getDate()) + '/' + pad(s.ini.getMonth() + 1) + '</span></div>';
+    });
+    html += '</div></div><div class="card rounded-2xl p-4"><p class="lbl mb-2">Todos os treinos (' + i.hist.length + ')</p>';
+    if (!i.hist.length) html += '<p class="text-sm text-zinc-400">' + esc(primeiro(a.nome) || 'O aluno') + ' ainda não concluiu nenhum treino no app.</p>';
+    i.hist.forEach(function (h) {
+      html += '<div class="flex gap-3 py-2.5 border-b border-white/5 last:border-0"><span class="text-2xl leading-none">' + (EMO[h.sensacao] || '✅') + '</span><div class="min-w-0">' +
+        '<p class="text-sm font-extrabold">' + esc(h.titulo) + ' <span class="text-xs text-zinc-500 font-semibold">· ' + brHora(h.concluido_em) + '</span></p>' +
+        (h.comentario ? '<p class="text-xs text-zinc-300">"' + esc(h.comentario) + '"</p>' : '') + '</div></div>';
+    });
+    return html + '</div>';
+  }
+
+  var CAMPOS_MED = [['peso', 'Peso (kg)'], ['gordura', '% gordura'], ['cintura', 'Cintura (cm)'], ['quadril', 'Quadril (cm)'], ['braco', 'Braço (cm)'], ['coxa', 'Coxa (cm)']];
+  function subEvolucao() {
+    var m = S.medidas, html = '';
+    if (m.length >= 2) {
+      var ult = m[0], pri = m[m.length - 1];
+      html += '<div class="card rounded-2xl p-4 mb-3"><p class="lbl mb-2">Mudança desde ' + br(pri.data) + '</p><div class="grid grid-cols-3 sm:grid-cols-6 gap-2">';
+      CAMPOS_MED.forEach(function (c) {
+        if (ult[c[0]] == null || pri[c[0]] == null) return;
+        var d = Number(ult[c[0]]) - Number(pri[c[0]]);
+        html += '<div class="bg-zinc-900 rounded-xl p-2.5"><p class="lbl">' + c[1].split(' ')[0] + '</p><p class="font-black">' + Number(ult[c[0]]).toLocaleString('pt-BR') + '</p>' +
+          '<p class="text-xs font-extrabold ' + (d < 0 ? 'text-green-400' : d > 0 ? 'text-orange-400' : 'text-zinc-500') + '">' + (d > 0 ? '+' : '') + d.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '</p></div>';
+      });
+      html += '</div></div>';
+    }
+    html += '<form id="fMed" class="card rounded-2xl p-4 mb-3"><p class="lbl mb-2">Nova avaliação</p><div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Data</p><input id="mData" type="date" class="inp" value="' + hojeISO() + '"></div>' +
+      CAMPOS_MED.map(function (c) { return '<div><p class="text-[11px] text-zinc-500 mb-1">' + c[1] + '</p><input data-med="' + c[0] + '" inputmode="decimal" class="inp"></div>'; }).join('') +
+      '<div class="col-span-2 sm:col-span-1"><p class="text-[11px] text-zinc-500 mb-1">Obs.</p><input id="mObs" class="inp"></div></div>' +
+      '<button class="btn w-full mt-3">Salvar avaliação</button></form>';
+    html += '<div class="card rounded-2xl p-4 overflow-x-auto"><p class="lbl mb-2">Histórico de medidas</p>';
+    if (!m.length) html += '<p class="text-sm text-zinc-400">Nenhuma medida ainda. O aluno também pode registrar o peso pelo celular.</p>';
+    else {
+      html += '<table class="w-full text-sm min-w-[560px]"><thead><tr class="text-left text-zinc-500 text-[11px] uppercase"><th class="py-1">Data</th>' + CAMPOS_MED.map(function (c) { return '<th>' + c[1].split(' ')[0] + '</th>'; }).join('') + '<th>Obs.</th><th></th></tr></thead><tbody>';
+      m.forEach(function (x) {
+        html += '<tr class="border-t border-white/5"><td class="py-2 font-bold">' + br(x.data) + '</td>' + CAMPOS_MED.map(function (c) { return '<td>' + (x[c[0]] == null ? '—' : Number(x[c[0]]).toLocaleString('pt-BR')) + '</td>'; }).join('') +
+          '<td class="text-xs text-zinc-400">' + esc(x.obs || '') + '</td><td><button data-apmed="' + x.id + '" class="text-red-400 font-black px-2">✕</button></td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    return html + '</div>';
+  }
+
+  function subCadastro(a, i) {
+    var g = i.g;
+    var valorTxt = g.valor == null ? '' : String(g.valor).replace('.', ',');
+    var html = '<form id="fCad" class="card rounded-2xl p-4 mb-3 flex flex-col gap-3"><p class="lbl">Dados do aluno</p>' +
+      '<div class="grid sm:grid-cols-2 gap-3"><div><p class="text-[11px] text-zinc-500 mb-1">Nome</p><input id="cNome" class="inp" value="' + esc(a.nome) + '"></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">WhatsApp</p><input id="cWhats" type="tel" class="inp" value="' + esc(a.whatsapp || '') + '"></div></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Objetivo (o aluno também vê)</p><input id="cObj" class="inp" placeholder="Ex.: perder 5 kg até o verão" value="' + esc(a.objetivo || '') + '"></div>' +
+      '<p class="lbl mt-2">Plano (só você vê)</p>' +
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3"><div class="col-span-2"><p class="text-[11px] text-zinc-500 mb-1">Plano</p><input id="cPlano" class="inp" placeholder="Consultoria mensal" value="' + esc(g.plano || '') + '"></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Valor/mês (R$)</p><input id="cValor" inputmode="decimal" class="inp" value="' + esc(valorTxt) + '"></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Início</p><input id="cInicio" type="date" class="inp" value="' + esc(g.inicio || '') + '"></div>' +
+      '<div class="col-span-2 sm:col-span-1"><p class="text-[11px] text-zinc-500 mb-1">Próximo vencimento</p><input id="cVenc" type="date" class="inp" value="' + esc(g.vencimento || '') + '"></div></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Anamnese / PAR-Q / saúde (cole aqui o que o aluno mandou)</p><textarea id="cAnam" class="inp">' + esc(g.anamnese || '') + '</textarea></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Suas anotações privadas</p><textarea id="cNotas" class="inp">' + esc(g.anotacoes || '') + '</textarea></div>' +
+      '<button class="btn">Salvar cadastro</button></form>';
+
+    html += '<div class="card rounded-2xl p-4"><p class="lbl mb-2">Pagamentos</p>' +
+      '<form id="fPag" class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end mb-3">' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Valor (R$)</p><input id="pValor" inputmode="decimal" class="inp" value="' + esc(valorTxt) + '"></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Data</p><input id="pData" type="date" class="inp" value="' + hojeISO() + '"></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Referência</p><input id="pRef" class="inp" placeholder="Janeiro"></div>' +
+      '<div><p class="text-[11px] text-zinc-500 mb-1">Forma</p><select id="pForma" class="inp"><option>Pix</option><option>Cartão</option><option>Dinheiro</option><option>Transferência</option></select></div>' +
+      '<button class="btn col-span-2 sm:col-span-1">Registrar</button>' +
+      '<label class="col-span-2 sm:col-span-5 flex items-center gap-2 text-xs text-zinc-400"><input id="pAvanca" type="checkbox" checked> Passar o vencimento para ' + br(maisUmMes(g.vencimento || hojeISO())) + '</label></form>';
+    if (!S.pagamentos.length) html += '<p class="text-sm text-zinc-400">Nenhum pagamento registrado.</p>';
+    var total = 0;
+    S.pagamentos.forEach(function (p) {
+      total += Number(p.valor || 0);
+      html += '<div class="flex justify-between items-center py-2 border-t border-white/5 text-sm"><span><b>' + reais(p.valor) + '</b> <span class="text-zinc-500">· ' + br(p.pago_em) + (p.referencia ? ' · ' + esc(p.referencia) : '') + (p.forma ? ' · ' + esc(p.forma) : '') + '</span></span>' +
+        '<button data-appag="' + p.id + '" class="text-red-400 font-black px-2">✕</button></div>';
+    });
+    if (S.pagamentos.length) html += '<p class="text-xs text-zinc-500 mt-2">Total recebido deste aluno: <b class="text-zinc-200">' + reais(total) + '</b></p>';
+    return html + '</div>';
+  }
+
+  // ---------- editor de ficha ----------
   function linhaExercicio(e, i) {
-    function c(campo, ph, cls) { return '<input data-ex="' + i + '" data-campo="' + campo + '" class="inp ' + (cls || '') + '" placeholder="' + ph + '" value="' + esc(e[campo] || '') + '">'; }
+    function c(campo, ph) { return '<input data-ex="' + i + '" data-campo="' + campo + '" class="inp" placeholder="' + ph + '" value="' + esc(e[campo] || '') + '">'; }
     return '<div class="bg-zinc-900 border border-white/5 rounded-xl p-3 flex flex-col gap-2">' +
       '<div class="flex gap-2 items-center"><span class="text-xs font-black text-zinc-500 w-5">' + (i + 1) + '</span>' + c('nome', 'Exercício (ex.: Agachamento livre)') +
       '<button data-sobe="' + i + '" class="btn-g !px-2">↑</button><button data-tira="' + i + '" class="btn-g !px-2 !text-red-400">✕</button></div>' +
       '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + c('series', 'Séries') + c('reps', 'Reps') + c('carga', 'Carga/RIR') + c('descanso', 'Descanso (60s)') + '</div>' +
       '<div class="grid sm:grid-cols-2 gap-2">' + c('video_url', 'Link do vídeo no YouTube (opcional)') + c('dica', 'Dica de execução (opcional)') + '</div></div>';
   }
-
   function editor() {
     var f = S.editando;
     return '<div class="fixed inset-0 bg-black/80 z-50 overflow-y-auto"><div class="max-w-3xl mx-auto my-6 bg-zinc-950 border border-white/10 rounded-2xl p-5">' +
@@ -181,76 +541,118 @@
       '<div class="grid sm:grid-cols-3 gap-3 mb-3"><div class="sm:col-span-2"><p class="lbl mb-1">Nome da ficha</p><input id="eTit" class="inp" placeholder="Treino A · Inferiores" value="' + esc(f.titulo) + '"></div>' +
       '<div><p class="lbl mb-1">Dia</p><select id="eDia" class="inp">' + DIAS.map(function (d) { return '<option' + (d === f.dia_semana ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></div></div>' +
       '<p class="lbl mb-1">Observação para o aluno (opcional)</p><input id="eObs" class="inp mb-4" placeholder="Ex.: aqueça 5 minutos antes" value="' + esc(f.observacao || '') + '">' +
-      '<p class="lbl mb-2">Exercícios</p><div id="eLista" class="flex flex-col gap-2">' + f.exercicios.map(linhaExercicio).join('') + '</div>' +
+      '<p class="lbl mb-2">Exercícios</p><div class="flex flex-col gap-2">' + f.exercicios.map(linhaExercicio).join('') + '</div>' +
       '<button id="eAdd" class="btn-g w-full mt-3">+ Adicionar exercício</button>' +
-      '<div class="flex gap-2 mt-5"><button id="eSalvar" class="btn flex-1">Salvar ficha</button></div>' +
+      '<button id="eSalvar" class="btn w-full mt-5">Salvar ficha</button>' +
       (S.alunos.length > 1 && f.id ? '<div class="mt-4 flex gap-2 items-center"><select id="eCopiaPara" class="inp"><option value="">Copiar esta ficha para outro aluno...</option>' +
-        S.alunos.filter(function (a) { return a.id !== S.alunoSel.id; }).map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.nome || a.email) + '</option>'; }).join('') +
+        S.alunos.filter(function (x) { return x.id !== S.alunoSel.id; }).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.nome || x.email) + '</option>'; }).join('') +
         '</select><button id="eCopiar" class="btn-g shrink-0">Copiar</button></div>' : '') +
       '</div></div>';
   }
-
   function lerEditor() {
     var f = S.editando;
     f.titulo = document.getElementById('eTit').value; f.dia_semana = document.getElementById('eDia').value; f.observacao = document.getElementById('eObs').value;
-    Array.prototype.forEach.call(document.querySelectorAll('[data-ex]'), function (inp) { f.exercicios[+inp.getAttribute('data-ex')][inp.getAttribute('data-campo')] = inp.value; });
+    todos('[data-ex]', function (inp) { f.exercicios[+inp.getAttribute('data-ex')][inp.getAttribute('data-campo')] = inp.value; });
   }
 
+  async function abrirAluno(id, sub) {
+    S.alunoSel = porId(id); if (!S.alunoSel) return;
+    S.aba = 'alunos'; S.sub = sub || 'fichas';
+    await carregarAluno(S.alunoSel.id); render(); window.scrollTo(0, 0);
+  }
+
+  // ---------- render ----------
   function render() {
     if (S.tela === 'login') return telaLogin();
-    $app.innerHTML = '<header class="flex justify-between items-center mb-5"><div class="flex items-center gap-3"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
-      '<div><p class="font-black">Painel do Personal</p><p class="text-xs text-zinc-500">Link dos alunos: ' + esc(linkAluno()) + '</p></div></div>' +
-      '<button id="bSair" class="btn-g">Sair</button></header>' +
-      (DEMO ? '<div class="bg-orange-500 text-zinc-950 text-xs font-black rounded-xl p-2 mb-4 text-center">VERSÃO DE TESTE · nada é salvo de verdade</div>' : '') +
-      '<div class="grid md:grid-cols-[300px_1fr] gap-4"><div>' + listaAlunos() + '</div><div>' + painelAluno() + '</div></div>' +
-      (S.editando ? editor() : '');
+    var corpo = S.aba === 'geral' ? abaGeral() : S.alunoSel ? detalheAluno() : abaAlunos();
+    var pend = S.alunos.filter(function (a) { return !a.ativo; }).length;
+    $app.innerHTML = '<header class="flex justify-between items-center mb-4 gap-3"><div class="flex items-center gap-3 min-w-0"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
+      '<div class="min-w-0"><p class="font-black">Painel do Personal</p><p class="text-xs text-zinc-500 truncate">Link dos alunos: ' + esc(linkAluno()) + '</p></div></div>' +
+      '<button id="bSair" class="btn-g shrink-0">Sair</button></header>' +
+      (DEMO ? '<div class="bg-orange-500 text-zinc-950 text-xs font-black rounded-xl p-2 mb-4 text-center">VERSÃO DE TESTE · alunos de exemplo, nada é salvo de verdade</div>' : '') +
+      '<nav class="flex gap-1 mb-4"><button data-aba="geral" class="tab ' + (S.aba === 'geral' ? 'on' : '') + '">Visão geral</button>' +
+      '<button data-aba="alunos" class="tab ' + (S.aba === 'alunos' ? 'on' : '') + '">Alunos (' + S.alunos.length + ')' + (pend ? ' · ' + pend + ' novo' + (pend > 1 ? 's' : '') : '') + '</button>' +
+      '<button id="bAtualizar" class="tab ml-auto" title="Atualizar">↻</button></nav>' +
+      corpo + (S.editando ? editor() : '');
+    ligar();
+  }
 
-    document.getElementById('bSair').onclick = async function () { if (sb) await sb.auth.signOut(); S.tela = 'login'; S.alunoSel = null; render(); };
-    Array.prototype.forEach.call(document.querySelectorAll('[data-aluno]'), function (el) {
-      el.onclick = async function (ev) {
-        if (ev.target.closest('[data-ativo]')) return;
-        S.alunoSel = S.alunos.find(function (a) { return String(a.id) === el.getAttribute('data-aluno'); });
-        await carregarFichas(S.alunoSel.id); render();
-      };
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-ativo]'), function (b) {
-      b.onclick = async function () {
-        var a = S.alunos.find(function (x) { return String(x.id) === b.getAttribute('data-ativo'); });
+  function ligar() {
+    liga('bSair', async function () { if (sb) await sb.auth.signOut(); S.tela = 'login'; S.alunoSel = null; render(); });
+    liga('bAtualizar', async function () { await carregarTudo(); if (S.alunoSel) { S.alunoSel = porId(S.alunoSel.id); if (S.alunoSel) await carregarAluno(S.alunoSel.id); } render(); toast('Atualizado.'); });
+    todos('[data-aba]', function (b) { b.onclick = function () { S.aba = b.getAttribute('data-aba'); S.alunoSel = null; render(); }; });
+    todos('[data-abrir]', function (el) { el.onclick = function (ev) { if (ev.target.closest('[data-liberar]') || ev.target.closest('a')) return; abrirAluno(el.getAttribute('data-abrir'), el.getAttribute('data-sub')); }; });
+    todos('[data-liberar]', function (b) { b.onclick = async function (ev) { ev.stopPropagation(); var a = porId(b.getAttribute('data-liberar')); if (a && !a.ativo) { await mudarAtivo(a); render(); } }; });
+    todos('[data-filtro]', function (b) { b.onclick = function () { S.filtro = b.getAttribute('data-filtro'); render(); }; });
+    var busca = document.getElementById('busca');
+    if (busca) busca.oninput = function () { S.busca = busca.value; var pos = busca.selectionStart; render(); var nb = document.getElementById('busca'); nb.focus(); try { nb.setSelectionRange(pos, pos); } catch (e) {} };
+
+    if (S.alunoSel && S.aba === 'alunos') {
+      var a = S.alunoSel;
+      liga('bVoltar', function () { S.alunoSel = null; render(); });
+      liga('bAtivo', async function () {
         if (a.ativo && !confirm('Bloquear o acesso de ' + (a.nome || a.email) + '? Ele deixa de ver os treinos.')) return;
         await mudarAtivo(a); render();
+      });
+      todos('[data-sub2]', function (b) { b.onclick = function () { S.sub = b.getAttribute('data-sub2'); render(); }; });
+      liga('bNova', function () { S.editando = { aluno_id: a.id, titulo: '', dia_semana: 'Segunda', observacao: '', exercicios: [{ nome: '' }, { nome: '' }, { nome: '' }] }; render(); });
+      todos('[data-editar]', function (b) { b.onclick = function () { var f = S.fichas.find(function (x) { return String(x.id) === b.getAttribute('data-editar'); }); S.editando = JSON.parse(JSON.stringify(f)); render(); }; });
+      todos('[data-apagar]', function (b) {
+        b.onclick = async function () { if (!confirm('Apagar esta ficha?')) return; await apagarFicha(+b.getAttribute('data-apagar')); await carregarAluno(a.id); await carregarTudo(); render(); };
+      });
+
+      var fMed = document.getElementById('fMed');
+      if (fMed) fMed.onsubmit = async function (ev) {
+        ev.preventDefault();
+        var m = { aluno_id: a.id, data: document.getElementById('mData').value || hojeISO(), obs: document.getElementById('mObs').value.trim() || null }, algum = false;
+        todos('[data-med]', function (inp) { var v = num(inp.value); m[inp.getAttribute('data-med')] = v; if (v !== null) algum = true; });
+        if (!algum) return toast('Preencha pelo menos uma medida.');
+        if (await salvarMedida(m)) { await carregarAluno(a.id); toast('Avaliação salva.'); render(); }
       };
-    });
-    var bNova = document.getElementById('bNova');
-    if (bNova) bNova.onclick = function () { S.editando = { aluno_id: S.alunoSel.id, titulo: '', dia_semana: 'Segunda', observacao: '', exercicios: [{ nome: '' }, { nome: '' }, { nome: '' }] }; render(); };
-    Array.prototype.forEach.call(document.querySelectorAll('[data-editar]'), function (b) {
-      b.onclick = function () { var f = S.fichas.find(function (x) { return String(x.id) === b.getAttribute('data-editar'); }); S.editando = JSON.parse(JSON.stringify(f)); render(); };
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-apagar]'), function (b) {
-      b.onclick = async function () { if (!confirm('Apagar esta ficha?')) return; await apagarFicha(+b.getAttribute('data-apagar')); await carregarFichas(S.alunoSel.id); render(); };
-    });
+      todos('[data-apmed]', function (b) { b.onclick = async function () { if (!confirm('Apagar esta medida?')) return; await apagarMedida(+b.getAttribute('data-apmed')); await carregarAluno(a.id); render(); }; });
+
+      var fCad = document.getElementById('fCad');
+      if (fCad) fCad.onsubmit = async function (ev) {
+        ev.preventDefault();
+        var ok = await salvarCadastro(a,
+          { nome: document.getElementById('cNome').value.trim(), whatsapp: document.getElementById('cWhats').value.trim() || null, objetivo: document.getElementById('cObj').value.trim() || null },
+          { plano: document.getElementById('cPlano').value.trim() || null, valor: num(document.getElementById('cValor').value), inicio: document.getElementById('cInicio').value || null,
+            vencimento: document.getElementById('cVenc').value || null, anamnese: document.getElementById('cAnam').value || null, anotacoes: document.getElementById('cNotas').value || null });
+        if (ok) { toast('Cadastro salvo.'); render(); }
+      };
+      var fPag = document.getElementById('fPag');
+      if (fPag) fPag.onsubmit = async function (ev) {
+        ev.preventDefault();
+        var v = num(document.getElementById('pValor').value);
+        if (!v) return toast('Informe o valor.');
+        var ok = await registrarPagamento(a, { valor: v, pago_em: document.getElementById('pData').value || hojeISO(), referencia: document.getElementById('pRef').value.trim() || null, forma: document.getElementById('pForma').value },
+          document.getElementById('pAvanca').checked);
+        if (ok) { await carregarTudo(); await carregarAluno(a.id); toast('Pagamento registrado.'); render(); }
+      };
+      todos('[data-appag]', function (b) { b.onclick = async function () { if (!confirm('Apagar este pagamento?')) return; await apagarPagamento(+b.getAttribute('data-appag')); await carregarTudo(); await carregarAluno(a.id); render(); }; });
+    }
 
     if (S.editando) {
-      document.getElementById('eFechar').onclick = function () { S.editando = null; render(); };
-      document.getElementById('eAdd').onclick = function () { lerEditor(); S.editando.exercicios.push({ nome: '' }); render(); };
-      Array.prototype.forEach.call(document.querySelectorAll('[data-tira]'), function (b) { b.onclick = function () { lerEditor(); S.editando.exercicios.splice(+b.getAttribute('data-tira'), 1); render(); }; });
-      Array.prototype.forEach.call(document.querySelectorAll('[data-sobe]'), function (b) {
+      liga('eFechar', function () { S.editando = null; render(); });
+      liga('eAdd', function () { lerEditor(); S.editando.exercicios.push({ nome: '' }); render(); });
+      todos('[data-tira]', function (b) { b.onclick = function () { lerEditor(); S.editando.exercicios.splice(+b.getAttribute('data-tira'), 1); render(); }; });
+      todos('[data-sobe]', function (b) {
         b.onclick = function () { lerEditor(); var i = +b.getAttribute('data-sobe'); if (i > 0) { var l = S.editando.exercicios; var t = l[i - 1]; l[i - 1] = l[i]; l[i] = t; } render(); };
       });
-      document.getElementById('eSalvar').onclick = async function () {
+      liga('eSalvar', async function () {
         lerEditor();
         if (!S.editando.titulo.trim()) return toast('Dê um nome para a ficha.');
         this.disabled = true;
         var ok = await salvarFicha(S.editando);
-        if (ok) { S.editando = null; await carregarFichas(S.alunoSel.id); toast('Ficha salva! O aluno já vê no celular.'); }
+        if (ok) { S.editando = null; await carregarAluno(S.alunoSel.id); await carregarTudo(); toast('Ficha salva! O aluno já vê no celular.'); }
         render();
-      };
-      var bCop = document.getElementById('eCopiar');
-      if (bCop) bCop.onclick = async function () {
+      });
+      liga('eCopiar', async function () {
         lerEditor();
         var para = document.getElementById('eCopiaPara').value; if (!para) return toast('Escolha o aluno.');
         var copia = JSON.parse(JSON.stringify(S.editando)); delete copia.id; copia.aluno_id = para;
-        if (await salvarFicha(copia)) toast('Ficha copiada!');
-      };
+        if (await salvarFicha(copia)) { await carregarTudo(); toast('Ficha copiada!'); }
+      });
     }
   }
 

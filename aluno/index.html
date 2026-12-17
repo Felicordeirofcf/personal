@@ -124,7 +124,7 @@
     tela: 'carregando',      // carregando | login | cadastro | esqueci | novaSenha | bloqueado | app
     aba: 'inicio',           // inicio | fichas | perfil
     user: null, aluno: null,
-    fichas: [], historico: [],
+    fichas: [], historico: [], medidas: [],
     dia: hojeIdx(),
     treino: null             // { fichaId, feitos: [ids] }
   };
@@ -143,6 +143,7 @@
       S.aluno = { nome: 'Aluno Teste', email: 'demo@felipepersonal.com', whatsapp: '', ativo: true };
       S.fichas = DEMO_FICHAS;
       try { S.historico = JSON.parse(localStorage.getItem('aluno_demo_hist') || '[]'); } catch (e) { S.historico = []; }
+      try { S.medidas = JSON.parse(localStorage.getItem('aluno_demo_med') || '[]'); } catch (e) { S.medidas = []; }
       return;
     }
     var a = await sb.from('alunos').select('*').eq('id', S.user.id).maybeSingle();
@@ -155,6 +156,22 @@
     });
     var h = await sb.from('historico').select('*').eq('aluno_id', S.user.id).order('concluido_em', { ascending: false }).limit(60);
     S.historico = h.data || [];
+    var m = await sb.from('medidas').select('*').eq('aluno_id', S.user.id).order('data', { ascending: false }).limit(30);
+    S.medidas = m.data || [];
+  }
+
+  function hojeISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  async function registrarMedida(peso, cintura) {
+    var item = { data: hojeISO(), peso: peso, cintura: cintura };
+    if (DEMO) {
+      S.medidas.unshift(item);
+      localStorage.setItem('aluno_demo_med', JSON.stringify(S.medidas.slice(0, 30)));
+      return true;
+    }
+    var r = await sb.from('medidas').insert({ aluno_id: S.user.id, data: item.data, peso: peso, cintura: cintura }).select().single();
+    if (r.error) return false;
+    S.medidas.unshift(r.data);
+    return true;
   }
 
   async function registrarTreino(ficha, sensacao, comentario) {
@@ -413,8 +430,22 @@
       '<form id="fPerfil" class="card rounded-3xl p-5 flex flex-col gap-3">' +
         '<label class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Nome</label><input id="pNome" class="inp" value="' + esc(a.nome) + '">' +
         '<label class="text-[10px] font-black uppercase tracking-widest text-zinc-500">WhatsApp</label><input id="pWhats" type="tel" class="inp" value="' + esc(a.whatsapp || '') + '">' +
+        '<label class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Seu objetivo</label><input id="pObj" class="inp" placeholder="Ex.: perder 5 kg" value="' + esc(a.objetivo || '') + '">' +
         '<p class="text-xs text-zinc-500">' + esc(a.email || '') + '</p>' +
         '<button class="btn">Salvar</button></form>';
+    var med = S.medidas.filter(function (m) { return m.peso != null; });
+    html += '<div class="card rounded-3xl p-5"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3">Sua evolução</p>';
+    if (med.length) {
+      var dif = Number(med[0].peso) - Number(med[med.length - 1].peso);
+      html += '<div class="flex items-end gap-3 mb-3"><p class="text-4xl font-black">' + Number(med[0].peso).toLocaleString('pt-BR') + '<span class="text-base text-zinc-500"> kg</span></p>' +
+        (med.length > 1 ? '<p class="text-sm font-extrabold mb-1 ' + (dif < 0 ? 'text-green-400' : dif > 0 ? 'text-orange-400' : 'text-zinc-400') + '">' + (dif > 0 ? '+' : '') + dif.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kg desde ' + dataBR(med[med.length - 1].data + 'T12:00:00') + '</p>' : '') + '</div>';
+    } else html += '<p class="text-sm text-zinc-500 mb-3">Registre seu peso uma vez por semana, de manhã, para acompanhar.</p>';
+    html += '<form id="fMed" class="flex gap-2"><input id="mPeso" inputmode="decimal" class="inp" placeholder="Peso (kg)"><input id="mCint" inputmode="decimal" class="inp" placeholder="Cintura (cm)"><button class="btn !px-4 shrink-0">OK</button></form>';
+    S.medidas.slice(0, 5).forEach(function (m) {
+      html += '<div class="flex justify-between py-2 border-b border-white/5 last:border-0 text-sm"><span class="text-zinc-400">' + dataBR(String(m.data).slice(0, 10) + 'T12:00:00') + '</span><span class="font-bold">' +
+        (m.peso != null ? Number(m.peso).toLocaleString('pt-BR') + ' kg' : '') + (m.cintura != null ? ' · cintura ' + Number(m.cintura).toLocaleString('pt-BR') + ' cm' : '') + '</span></div>';
+    });
+    html += '</div>';
     html += '<div class="card rounded-3xl p-5"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3">Últimos treinos</p>';
     if (!S.historico.length) html += '<p class="text-sm text-zinc-500">Quando você concluir um treino, ele aparece aqui.</p>';
     S.historico.slice(0, 10).forEach(function (h) {
@@ -640,12 +671,21 @@
       document.getElementById('bInstalar').onclick = instrucoesInstalar;
       document.getElementById('fPerfil').onsubmit = async function (e) {
         e.preventDefault();
-        var nome = document.getElementById('pNome').value.trim(), wz = document.getElementById('pWhats').value.trim();
+        var nome = document.getElementById('pNome').value.trim(), wz = document.getElementById('pWhats').value.trim(), obj = document.getElementById('pObj').value.trim();
         if (!DEMO) {
-          var r = await sb.from('alunos').update({ nome: nome, whatsapp: wz }).eq('id', S.user.id);
+          var r = await sb.from('alunos').update({ nome: nome, whatsapp: wz, objetivo: obj || null }).eq('id', S.user.id);
           if (r.error) return toast('Não salvou, tente de novo.');
         }
-        S.aluno.nome = nome; S.aluno.whatsapp = wz; toast('Perfil salvo!'); render();
+        S.aluno.nome = nome; S.aluno.whatsapp = wz; S.aluno.objetivo = obj; toast('Perfil salvo!'); render();
+      };
+      document.getElementById('fMed').onsubmit = async function (e) {
+        e.preventDefault();
+        function n(id) { var v = parseFloat(String(document.getElementById(id).value).replace(',', '.')); return isNaN(v) ? null : v; }
+        var peso = n('mPeso'), cint = n('mCint');
+        if (peso === null && cint === null) return toast('Digite o peso ou a cintura.');
+        if (peso !== null && (peso < 25 || peso > 350)) return toast('Confira o peso, em kg.');
+        if (await registrarMedida(peso, cint)) { toast('Registrado! O Felipe acompanha por aqui.'); render(); }
+        else toast('Não salvou, tente de novo.');
       };
     }
     mostrarBannerInstalar();

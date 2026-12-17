@@ -1,0 +1,18 @@
+{
+  "name": "Felipe Personal · Área do Aluno",
+  "short_name": "Meu Treino",
+  "description": "Seu treino do dia, vídeos de execução e contato direto com o Felipe.",
+  "id": "/aluno/",
+  "start_url": "/aluno/",
+  "scope": "/aluno/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "/aluno/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/aluno/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/aluno/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

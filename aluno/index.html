@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Área do Aluno · Felipe Personal</title>
+  <meta name="description" content="Seu treino do dia, vídeos de execução e contato direto com o Felipe.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#09090b">
+  <link rel="manifest" href="/aluno/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="/aluno/icon-192.png">
+  <link rel="apple-touch-icon" href="/aluno/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Meu Treino">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Montserrat', 'sans-serif'] } } } }</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/aluno/config.js"></script>
+  <style>
+    html, body { background: #09090b; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+    .safe-top { padding-top: max(1rem, env(safe-area-inset-top)); }
+    .safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+    .card { background: rgba(39,39,42,.45); border: 1px solid rgba(255,255,255,.06); }
+    .inp { width: 100%; background: #09090b; border: 1px solid #3f3f46; border-radius: .9rem; padding: .9rem 1rem; color: #fff; outline: none; font-weight: 600; }
+    .inp:focus { border-color: #f97316; }
+    .btn { width: 100%; background: #f97316; color: #09090b; font-weight: 900; padding: 1rem; border-radius: 1rem; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; }
+    .btn:active { transform: scale(.98); }
+    .btn:disabled { opacity: .5; }
+    .btn-ghost { width: 100%; background: #27272a; color: #fff; font-weight: 800; padding: .9rem; border-radius: 1rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
+    .fade { animation: fade .25s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="font-sans text-zinc-100 antialiased">
+  <div id="app" class="min-h-screen max-w-md mx-auto relative"></div>
+  <div id="toast" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-[200] bg-orange-500 text-zinc-950 font-extrabold px-5 py-2.5 rounded-full shadow-lg text-sm"></div>
+  <div id="modal"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------
+  // Configuração e utilidades
+  // ---------------------------------------------------------------
+  var CFG = window.AREA_CONFIG || {};
+  var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  var DIAS_CURTOS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+  var ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0]; // começa na segunda
+  var $app = document.getElementById('app');
+  var $modal = document.getElementById('modal');
+  var sb = null;
+  var DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
+
+  if (!DEMO && window.supabase) {
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add('hidden'); }, 2600);
+  }
+  function hojeIdx() { return new Date().getDay(); }
+  function dataBR(iso) { return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); }
+  function primeiroNome(n) { return (n || 'Aluno').trim().split(/\s+/)[0]; }
+  function linkWhats(msg) { return 'https://wa.me/' + (CFG.whatsapp || '') + '?text=' + encodeURIComponent(msg); }
+  function youtubeId(url) {
+    if (!url) return '';
+    var m = String(url).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : '';
+  }
+  function segundos(txt) {
+    if (!txt) return 0;
+    var s = String(txt).toLowerCase().replace(',', '.');
+    var min = s.match(/([\d.]+)\s*(min|m\b|')/);
+    if (min) return Math.round(parseFloat(min[1]) * 60);
+    var n = s.match(/[\d.]+/);
+    return n ? Math.round(parseFloat(n[0])) : 0;
+  }
+
+  // ---------------------------------------------------------------
+  // Dados de demonstração (usados só enquanto o Supabase não estiver configurado)
+  // ---------------------------------------------------------------
+  var DEMO_FICHAS = [
+    { id: 1, titulo: 'Treino A · Inferiores', dia_semana: 'Segunda', observacao: 'Aqueça 5 min na bike antes de começar.', exercicios: [
+      { id: 11, nome: 'Agachamento livre', series: '4', reps: '10-12', carga: 'RIR 2', descanso: '90s', dica: 'Desça até a coxa ficar paralela ao chão, joelhos na direção dos pés.' },
+      { id: 12, nome: 'Leg press 45°', series: '3', reps: '12', carga: '', descanso: '60s', dica: '' },
+      { id: 13, nome: 'Cadeira extensora', series: '3', reps: '15', carga: '', descanso: '45s', dica: 'Segure 1 segundo lá em cima.' },
+      { id: 14, nome: 'Stiff com halteres', series: '3', reps: '12', carga: '', descanso: '60s', dica: 'Coluna neutra, quadril vai para trás.' },
+      { id: 15, nome: 'Panturrilha em pé', series: '4', reps: '15-20', carga: '', descanso: '30s', dica: '' }
+    ]},
+    { id: 2, titulo: 'Treino B · Superiores', dia_semana: 'Quarta', observacao: '', exercicios: [
+      { id: 21, nome: 'Supino reto com halteres', series: '4', reps: '10', carga: 'RIR 2', descanso: '90s', dica: '' },
+      { id: 22, nome: 'Puxada frontal', series: '4', reps: '10-12', carga: '', descanso: '60s', dica: 'Puxe com as costas, não com os braços.' },
+      { id: 23, nome: 'Remada baixa', series: '3', reps: '12', carga: '', descanso: '60s', dica: '' },
+      { id: 24, nome: 'Desenvolvimento com halteres', series: '3', reps: '12', carga: '', descanso: '60s', dica: '' },
+      { id: 25, nome: 'Prancha', series: '3', reps: '30s', carga: '', descanso: '30s', dica: '' }
+    ]},
+    { id: 3, titulo: 'Treino C · Corpo todo', dia_semana: 'Sexta', observacao: 'Ritmo mais rápido, descanso curto.', exercicios: [
+      { id: 31, nome: 'Afundo alternado', series: '3', reps: '12 cada perna', carga: '', descanso: '45s', dica: '' },
+      { id: 32, nome: 'Flexão de braço', series: '3', reps: 'máximo', carga: '', descanso: '45s', dica: 'Pode apoiar os joelhos.' },
+      { id: 33, nome: 'Remada curvada', series: '3', reps: '12', carga: '', descanso: '45s', dica: '' },
+      { id: 34, nome: 'Elevação pélvica', series: '3', reps: '15', carga: '', descanso: '45s', dica: '' }
+    ]}
+  ];
+
+  // ---------------------------------------------------------------
+  // Estado
+  // ---------------------------------------------------------------
+  var S = {
+    tela: 'carregando',      // carregando | login | cadastro | esqueci | novaSenha | bloqueado | app
+    aba: 'inicio',           // inicio | fichas | perfil
+    user: null, aluno: null,
+    fichas: [], historico: [],
+    dia: hojeIdx(),
+    treino: null             // { fichaId, feitos: [ids] }
+  };
+
+  function salvarTreinoLocal() {
+    if (S.treino) localStorage.setItem('aluno_treino', JSON.stringify(S.treino));
+    else localStorage.removeItem('aluno_treino');
+  }
+  try { S.treino = JSON.parse(localStorage.getItem('aluno_treino') || 'null'); } catch (e) { S.treino = null; }
+
+  // ---------------------------------------------------------------
+  // Acesso a dados
+  // ---------------------------------------------------------------
+  async function carregarDados() {
+    if (DEMO) {
+      S.aluno = { nome: 'Aluno Teste', email: 'demo@felipepersonal.com', whatsapp: '', ativo: true };
+      S.fichas = DEMO_FICHAS;
+      try { S.historico = JSON.parse(localStorage.getItem('aluno_demo_hist') || '[]'); } catch (e) { S.historico = []; }
+      return;
+    }
+    var a = await sb.from('alunos').select('*').eq('id', S.user.id).maybeSingle();
+    S.aluno = a.data || { nome: '', email: S.user.email, ativo: false };
+    if (!S.aluno.ativo) { S.fichas = []; S.historico = []; return; }
+    var f = await sb.from('fichas').select('*, exercicios(*)').eq('aluno_id', S.user.id).order('criado_em');
+    S.fichas = (f.data || []).map(function (x) {
+      x.exercicios = (x.exercicios || []).sort(function (p, q) { return (p.ordem || 0) - (q.ordem || 0); });
+      return x;
+    });
+    var h = await sb.from('historico').select('*').eq('aluno_id', S.user.id).order('concluido_em', { ascending: false }).limit(60);
+    S.historico = h.data || [];
+  }
+
+  async function registrarTreino(ficha, sensacao, comentario) {
+    var item = { ficha_id: ficha.id, titulo: ficha.titulo, sensacao: sensacao || null, comentario: comentario || null, concluido_em: new Date().toISOString() };
+    if (DEMO) {
+      S.historico.unshift(item);
+      localStorage.setItem('aluno_demo_hist', JSON.stringify(S.historico.slice(0, 60)));
+      return true;
+    }
+    var r = await sb.from('historico').insert({ aluno_id: S.user.id, ficha_id: item.ficha_id, titulo: item.titulo, sensacao: item.sensacao, comentario: item.comentario }).select().single();
+    if (r.error) return false;
+    S.historico.unshift(r.data);
+    return true;
+  }
+
+  // ---------------------------------------------------------------
+  // Telas de acesso
+  // ---------------------------------------------------------------
+  function topoMarca(sub) {
+    return '<div class="flex flex-col items-center text-center mb-8">' +
+      '<img src="/aluno/icon-192.png" alt="" class="w-16 h-16 rounded-2xl mb-4">' +
+      '<h1 class="text-2xl font-black">Área do Aluno</h1>' +
+      '<p class="text-zinc-400 text-sm mt-1">' + esc(sub) + '</p></div>';
+  }
+
+  function telaLogin() {
+    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 safe-top safe-bottom fade">' +
+      topoMarca('Consultoria Online · ' + (CFG.nomePersonal || 'Felipe Ferreira')) +
+      (DEMO ? '<div class="card rounded-2xl p-4 mb-4 text-sm text-zinc-300">Esta é a <b class="text-orange-400">versão de teste</b>. Toque em entrar para ver um treino de exemplo.</div>' : '') +
+      '<form id="fLogin" class="flex flex-col gap-3">' +
+        '<input id="lEmail" type="email" autocomplete="email" class="inp" placeholder="Seu e-mail" ' + (DEMO ? '' : 'required') + '>' +
+        '<input id="lSenha" type="password" autocomplete="current-password" class="inp" placeholder="Senha" ' + (DEMO ? '' : 'required') + '>' +
+        '<button class="btn mt-2" id="bLogin">Entrar</button>' +
+      '</form>' +
+      '<div class="flex justify-between mt-5 text-sm font-bold">' +
+        '<button data-ir="cadastro" class="text-orange-400">Primeiro acesso</button>' +
+        '<button data-ir="esqueci" class="text-zinc-400">Esqueci a senha</button>' +
+      '</div>' +
+      '<a href="' + linkWhats('Oi Felipe! Preciso de ajuda para entrar na área do aluno.') + '" class="mt-10 text-center text-xs text-zinc-500">Precisa de ajuda? Fale com o Felipe no WhatsApp</a>' +
+    '</div>';
+    ligarNavegacaoAcesso();
+    document.getElementById('fLogin').onsubmit = async function (e) {
+      e.preventDefault();
+      if (DEMO) { S.user = { id: 'demo', email: 'demo' }; return entrar(); }
+      var b = document.getElementById('bLogin'); b.disabled = true; b.textContent = 'Entrando...';
+      var r = await sb.auth.signInWithPassword({ email: document.getElementById('lEmail').value.trim(), password: document.getElementById('lSenha').value });
+      b.disabled = false; b.textContent = 'Entrar';
+      if (r.error) return toast(/confirm/i.test(r.error.message) ? 'Confirme seu e-mail antes de entrar.' : 'E-mail ou senha incorretos.');
+      S.user = r.data.user; entrar();
+    };
+  }
+
+  function telaCadastro() {
+    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 safe-top safe-bottom fade">' +
+      topoMarca('Crie sua senha para acessar seus treinos') +
+      '<form id="fCad" class="flex flex-col gap-3">' +
+        '<input id="cNome" class="inp" placeholder="Nome completo" required autocomplete="name">' +
+        '<input id="cWhats" type="tel" class="inp" placeholder="WhatsApp com DDD" autocomplete="tel">' +
+        '<input id="cEmail" type="email" class="inp" placeholder="E-mail" required autocomplete="email">' +
+        '<input id="cSenha" type="password" class="inp" placeholder="Crie uma senha (mín. 6)" minlength="6" required autocomplete="new-password">' +
+        '<button class="btn mt-2" id="bCad">Criar acesso</button>' +
+      '</form>' +
+      '<button data-ir="login" class="mt-5 text-sm font-bold text-zinc-400">Já tenho acesso</button>' +
+    '</div>';
+    ligarNavegacaoAcesso();
+    document.getElementById('fCad').onsubmit = async function (e) {
+      e.preventDefault();
+      if (DEMO) { toast('Na versão de teste não cria conta.'); return; }
+      var b = document.getElementById('bCad'); b.disabled = true;
+      var nome = document.getElementById('cNome').value.trim();
+      var r = await sb.auth.signUp({
+        email: document.getElementById('cEmail').value.trim(),
+        password: document.getElementById('cSenha').value,
+        options: { data: { nome: nome, whatsapp: document.getElementById('cWhats').value.trim() }, emailRedirectTo: location.origin + '/aluno/' }
+      });
+      b.disabled = false;
+      if (r.error) return toast(/registered|exists/i.test(r.error.message) ? 'Esse e-mail já tem acesso. Use "Entrar".' : 'Não deu certo: ' + r.error.message);
+      if (r.data.session) { S.user = r.data.user; return entrar(); }
+      $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 text-center fade">' + topoMarca('Quase lá!') +
+        '<p class="text-zinc-300">Mandamos um link para o seu e-mail. Abra o link para confirmar e depois entre com sua senha.</p>' +
+        '<button data-ir="login" class="btn mt-8">Ir para o login</button></div>';
+      ligarNavegacaoAcesso();
+    };
+  }
+
+  function telaEsqueci() {
+    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 safe-top safe-bottom fade">' +
+      topoMarca('Vamos criar uma senha nova') +
+      '<form id="fEsq" class="flex flex-col gap-3">' +
+        '<input id="eEmail" type="email" class="inp" placeholder="Seu e-mail" required>' +
+        '<button class="btn mt-2">Enviar link</button>' +
+      '</form>' +
+      '<button data-ir="login" class="mt-5 text-sm font-bold text-zinc-400">Voltar</button>' +
+    '</div>';
+    ligarNavegacaoAcesso();
+    document.getElementById('fEsq').onsubmit = async function (e) {
+      e.preventDefault();
+      if (DEMO) return toast('Na versão de teste não envia e-mail.');
+      await sb.auth.resetPasswordForEmail(document.getElementById('eEmail').value.trim(), { redirectTo: location.origin + '/aluno/' });
+      toast('Se o e-mail tiver acesso, o link chega em instantes.');
+      S.tela = 'login'; render();
+    };
+  }
+
+  function telaNovaSenha() {
+    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 safe-top safe-bottom fade">' +
+      topoMarca('Escolha sua nova senha') +
+      '<form id="fNova" class="flex flex-col gap-3">' +
+        '<input id="nSenha" type="password" minlength="6" class="inp" placeholder="Nova senha (mín. 6)" required autocomplete="new-password">' +
+        '<button class="btn mt-2">Salvar senha</button>' +
+      '</form></div>';
+    document.getElementById('fNova').onsubmit = async function (e) {
+      e.preventDefault();
+      var r = await sb.auth.updateUser({ password: document.getElementById('nSenha').value });
+      if (r.error) return toast('Não deu certo, tente de novo.');
+      toast('Senha alterada!'); S.user = r.data.user; entrar();
+    };
+  }
+
+  function telaBloqueado() {
+    var nome = S.aluno && S.aluno.nome ? S.aluno.nome : '';
+    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 text-center safe-top safe-bottom fade">' +
+      topoMarca('Olá' + (nome ? ', ' + primeiroNome(nome) : '') + '!') +
+      '<div class="card rounded-3xl p-6 text-zinc-300">Sua conta foi criada. Assim que o Felipe liberar seu acesso, seus treinos aparecem aqui.</div>' +
+      '<a class="btn mt-6 block" href="' + linkWhats('Oi Felipe! Criei meu acesso na área do aluno com o e-mail ' + (S.user && S.user.email || '') + '. Pode liberar?') + '">Avisar o Felipe no WhatsApp</a>' +
+      '<button id="bAtualizar" class="btn-ghost mt-3">Já fui liberado, atualizar</button>' +
+      '<button id="bSair" class="mt-6 text-sm text-zinc-500 font-bold">Sair</button>' +
+    '</div>';
+    document.getElementById('bAtualizar').onclick = entrar;
+    document.getElementById('bSair').onclick = sair;
+  }
+
+  function ligarNavegacaoAcesso() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ir]'), function (el) {
+      el.onclick = function () { S.tela = el.getAttribute('data-ir'); render(); };
+    });
+  }
+
+  async function entrar() {
+    S.tela = 'carregando'; render();
+    try { await carregarDados(); } catch (e) { toast('Sem conexão. Tente de novo.'); }
+    S.tela = S.aluno && S.aluno.ativo ? 'app' : 'bloqueado';
+    render();
+  }
+
+  async function sair() {
+    if (sb) await sb.auth.signOut();
+    S.user = null; S.aluno = null; S.treino = null; salvarTreinoLocal();
+    S.tela = 'login'; render();
+  }
+
+  // ---------------------------------------------------------------
+  // App do aluno
+  // ---------------------------------------------------------------
+  function fichasDoDia(idx) { return S.fichas.filter(function (f) { return f.dia_semana === DIAS[idx]; }); }
+  function fichaPorId(id) { return S.fichas.find(function (f) { return String(f.id) === String(id); }); }
+  function treinosNoMes() {
+    var agora = new Date();
+    return S.historico.filter(function (h) { var d = new Date(h.concluido_em); return d.getMonth() === agora.getMonth() && d.getFullYear() === agora.getFullYear(); }).length;
+  }
+  function treinosNaSemana() {
+    var ini = new Date(); ini.setHours(0, 0, 0, 0);
+    var dow = ini.getDay(); ini.setDate(ini.getDate() - (dow === 0 ? 6 : dow - 1));
+    return S.historico.filter(function (h) { return new Date(h.concluido_em) >= ini; }).length;
+  }
+  function feitoHoje(f) {
+    var hoje = new Date().toDateString();
+    return S.historico.some(function (h) { return String(h.ficha_id) === String(f.id) && new Date(h.concluido_em).toDateString() === hoje; });
+  }
+  function metaSemanal() { return S.fichas.length ? new Set(S.fichas.map(function (f) { return f.dia_semana; })).size : 0; }
+
+  function cabecalho() {
+    var a = S.aluno || {};
+    return '<header class="safe-top px-5 pb-4 flex items-center justify-between sticky top-0 bg-zinc-950/90 backdrop-blur z-20 border-b border-white/5">' +
+      '<div class="flex items-center gap-3">' +
+        '<div class="w-11 h-11 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 font-black flex items-center justify-center text-lg">' + esc(primeiroNome(a.nome).charAt(0).toUpperCase()) + '</div>' +
+        '<div><p class="font-extrabold leading-tight">Olá, ' + esc(primeiroNome(a.nome)) + '</p>' +
+        '<p class="text-[10px] text-zinc-500 uppercase font-black tracking-widest">Bora treinar? 💪</p></div>' +
+      '</div>' +
+      '<a href="' + linkWhats('Oi Felipe! ') + '" class="bg-green-500/15 text-green-400 border border-green-500/20 rounded-xl px-3 py-2 text-xs font-extrabold">WhatsApp</a>' +
+    '</header>';
+  }
+
+  function navInferior() {
+    var itens = [['inicio', 'Início', '🏠'], ['fichas', 'Fichas', '🏋️'], ['perfil', 'Perfil', '👤']];
+    return '<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-zinc-950/95 backdrop-blur border-t border-white/5 flex justify-around pt-3 safe-bottom z-30">' +
+      itens.map(function (i) {
+        var at = S.aba === i[0];
+        return '<button data-aba="' + i[0] + '" class="flex flex-col items-center gap-1 px-6 ' + (at ? 'text-orange-400' : 'text-zinc-500') + '">' +
+          '<span class="text-xl ' + (at ? '' : 'grayscale opacity-70') + '">' + i[2] + '</span>' +
+          '<span class="text-[10px] font-black uppercase tracking-widest">' + i[1] + '</span></button>';
+      }).join('') + '</nav>';
+  }
+
+  function cardFicha(f, destaque) {
+    var feito = feitoHoje(f);
+    return '<div class="' + (destaque ? 'bg-gradient-to-br from-orange-500 to-orange-700 p-[2px]' : 'border border-white/10') + ' rounded-3xl">' +
+      '<div class="bg-zinc-900 rounded-[1.4rem] p-6">' +
+        '<span class="text-[10px] font-black uppercase tracking-widest text-orange-400 bg-orange-500/10 px-2.5 py-1 rounded-lg">' + esc(f.dia_semana) + '</span>' +
+        '<h3 class="text-2xl font-black mt-3 leading-tight">' + esc(f.titulo) + '</h3>' +
+        '<p class="text-xs text-zinc-500 font-bold mt-1">' + (f.exercicios || []).length + ' exercícios' + (feito ? ' · <span class="text-green-400">feito hoje ✓</span>' : '') + '</p>' +
+        (f.observacao ? '<p class="text-sm text-zinc-300 mt-3">' + esc(f.observacao) + '</p>' : '') +
+        '<button data-iniciar="' + esc(f.id) + '" class="btn mt-5">▶ ' + (feito ? 'Treinar de novo' : 'Iniciar treino') + '</button>' +
+      '</div></div>';
+  }
+
+  function abaInicio() {
+    var meta = metaSemanal();
+    var semana = treinosNaSemana();
+    var html = '<div class="px-5 pt-5 pb-32 flex flex-col gap-6 fade">';
+    if (S.treino && fichaPorId(S.treino.fichaId)) {
+      html += '<button data-continuar class="card rounded-2xl p-4 text-left border-orange-500/40"><p class="text-[10px] font-black uppercase tracking-widest text-orange-400">Treino em andamento</p>' +
+        '<p class="font-extrabold mt-1">' + esc(fichaPorId(S.treino.fichaId).titulo) + ' · toque para continuar</p></button>';
+    }
+    html += '<div class="grid grid-cols-2 gap-3">' +
+      '<div class="card rounded-2xl p-4"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Esta semana</p><p class="text-3xl font-black mt-1">' + semana + (meta ? '<span class="text-base text-zinc-500">/' + meta + '</span>' : '') + '</p></div>' +
+      '<div class="card rounded-2xl p-4"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500">No mês</p><p class="text-3xl font-black mt-1">' + treinosNoMes() + ' <span class="text-base text-zinc-500">treinos</span></p></div>' +
+    '</div>';
+    html += '<div><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3">Sua semana</p><div class="flex justify-between">';
+    ORDEM_SEMANA.forEach(function (i) {
+      var tem = fichasDoDia(i).length > 0, at = S.dia === i, hoje = hojeIdx() === i;
+      html += '<button data-dia="' + i + '" class="flex flex-col items-center gap-1">' +
+        '<span class="w-10 h-10 rounded-full flex items-center justify-center font-black text-sm ' +
+        (at ? 'bg-orange-500 text-zinc-950 scale-110' : tem ? 'bg-zinc-800 text-orange-400 border border-orange-500/40' : 'bg-zinc-900 text-zinc-600') + '">' + DIAS_CURTOS[i] + '</span>' +
+        '<span class="text-[9px] font-black ' + (hoje ? 'text-orange-400' : 'text-transparent') + '">HOJE</span></button>';
+    });
+    html += '</div></div>';
+    var doDia = fichasDoDia(S.dia);
+    if (!doDia.length) {
+      html += '<div class="card rounded-3xl p-10 text-center"><p class="text-4xl mb-3">🧘</p><p class="font-bold text-zinc-400">' +
+        (S.fichas.length ? 'Sem treino para ' + DIAS[S.dia].toLowerCase() + '. Dia de descanso!' : 'Seu treino está sendo montado. Ele aparece aqui assim que estiver pronto.') + '</p></div>';
+    } else {
+      html += doDia.map(function (f) { return cardFicha(f, S.dia === hojeIdx()); }).join('');
+    }
+    return html + '</div>';
+  }
+
+  function abaFichas() {
+    var html = '<div class="px-5 pt-5 pb-32 flex flex-col gap-4 fade"><h2 class="text-2xl font-black">Suas fichas</h2>';
+    if (!S.fichas.length) html += '<div class="card rounded-3xl p-8 text-center text-zinc-400 font-bold">Nenhuma ficha ainda.</div>';
+    var ordenadas = S.fichas.slice().sort(function (a, b) { return ORDEM_SEMANA.indexOf(DIAS.indexOf(a.dia_semana)) - ORDEM_SEMANA.indexOf(DIAS.indexOf(b.dia_semana)); });
+    ordenadas.forEach(function (f) {
+      html += '<button data-iniciar="' + esc(f.id) + '" class="card rounded-2xl p-5 flex items-center justify-between text-left">' +
+        '<div><span class="text-[10px] font-black uppercase tracking-widest text-orange-400">' + esc(f.dia_semana) + '</span>' +
+        '<p class="text-lg font-black leading-tight mt-1">' + esc(f.titulo) + '</p>' +
+        '<p class="text-xs text-zinc-500 font-bold">' + (f.exercicios || []).length + ' exercícios</p></div>' +
+        '<span class="w-12 h-12 rounded-2xl bg-orange-500 text-zinc-950 flex items-center justify-center font-black">▶</span></button>';
+    });
+    return html + '</div>';
+  }
+
+  function abaPerfil() {
+    var a = S.aluno || {};
+    var emojis = ['', '😫', '😕', '🙂', '😀', '🔥'];
+    var html = '<div class="px-5 pt-5 pb-32 flex flex-col gap-5 fade"><h2 class="text-2xl font-black">Seu perfil</h2>' +
+      '<form id="fPerfil" class="card rounded-3xl p-5 flex flex-col gap-3">' +
+        '<label class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Nome</label><input id="pNome" class="inp" value="' + esc(a.nome) + '">' +
+        '<label class="text-[10px] font-black uppercase tracking-widest text-zinc-500">WhatsApp</label><input id="pWhats" type="tel" class="inp" value="' + esc(a.whatsapp || '') + '">' +
+        '<p class="text-xs text-zinc-500">' + esc(a.email || '') + '</p>' +
+        '<button class="btn">Salvar</button></form>';
+    html += '<div class="card rounded-3xl p-5"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3">Últimos treinos</p>';
+    if (!S.historico.length) html += '<p class="text-sm text-zinc-500">Quando você concluir um treino, ele aparece aqui.</p>';
+    S.historico.slice(0, 10).forEach(function (h) {
+      html += '<div class="flex justify-between items-center py-2 border-b border-white/5 last:border-0"><span class="font-bold text-sm">' + esc(h.titulo) + '</span>' +
+        '<span class="text-xs text-zinc-500">' + (h.sensacao ? emojis[h.sensacao] + ' ' : '') + dataBR(h.concluido_em) + '</span></div>';
+    });
+    html += '</div>';
+    html += '<button id="bInstalar" class="btn-ghost">📲 Colocar na tela do celular</button>';
+    html += '<button id="bSair" class="text-sm text-zinc-500 font-bold py-3">Sair da conta</button></div>';
+    return html;
+  }
+
+  function telaTreino() {
+    var f = fichaPorId(S.treino.fichaId);
+    if (!f) { S.treino = null; salvarTreinoLocal(); return render(); }
+    var feitos = S.treino.feitos || [];
+    var total = (f.exercicios || []).length;
+    var html = '<div class="pb-40 fade">' +
+      '<header class="safe-top px-5 pb-4 sticky top-0 bg-zinc-950/95 backdrop-blur z-20 border-b border-white/5">' +
+        '<div class="flex items-center justify-between">' +
+          '<div><p class="text-[10px] font-black uppercase tracking-widest text-orange-400">Treinando agora</p><h2 class="text-lg font-black leading-tight">' + esc(f.titulo) + '</h2></div>' +
+          '<button id="bSairTreino" class="text-[10px] font-black uppercase tracking-widest text-red-400 bg-red-500/10 px-3 py-2 rounded-xl">Sair</button>' +
+        '</div>' +
+        '<div class="h-1.5 bg-zinc-800 rounded-full mt-3 overflow-hidden"><div class="h-full bg-orange-500 transition-all" style="width:' + (total ? Math.round(feitos.length / total * 100) : 0) + '%"></div></div>' +
+        '<p class="text-xs text-zinc-500 font-bold mt-1.5">' + feitos.length + ' de ' + total + ' feitos</p>' +
+      '</header><div class="px-5 pt-4 flex flex-col gap-3">';
+    if (f.observacao) html += '<div class="card rounded-2xl p-4 text-sm text-zinc-300">📝 ' + esc(f.observacao) + '</div>';
+    (f.exercicios || []).forEach(function (ex, i) {
+      var ok = feitos.indexOf(String(ex.id)) >= 0;
+      var linha = [ex.series ? ex.series + ' séries' : '', ex.reps ? ex.reps + ' reps' : '', ex.carga].filter(Boolean).join(' · ');
+      html += '<div class="rounded-3xl p-4 border transition ' + (ok ? 'bg-orange-500/5 border-orange-500/20' : 'bg-zinc-900 border-white/10') + '">' +
+        '<div class="flex items-start gap-3">' +
+          '<button data-check="' + esc(ex.id) + '" class="w-12 h-12 shrink-0 rounded-2xl border-2 flex items-center justify-center font-black text-lg ' + (ok ? 'bg-orange-500 border-orange-400 text-zinc-950' : 'border-zinc-700 text-zinc-500') + '">' + (ok ? '✓' : (i + 1)) + '</button>' +
+          '<div class="flex-1 min-w-0">' +
+            '<p class="font-black leading-tight ' + (ok ? 'line-through text-zinc-500' : '') + '">' + esc(ex.nome) + '</p>' +
+            (linha ? '<p class="text-xs text-zinc-400 font-bold mt-1">' + esc(linha) + '</p>' : '') +
+            (ex.dica ? '<p class="text-xs text-zinc-500 mt-2">💡 ' + esc(ex.dica) + '</p>' : '') +
+            '<div class="flex gap-2 mt-3">' +
+              '<button data-video="' + esc(ex.id) + '" class="text-[11px] font-extrabold bg-red-500/10 text-red-400 border border-red-500/20 rounded-lg px-3 py-1.5">▶ Ver execução</button>' +
+              (segundos(ex.descanso) ? '<button data-descanso="' + segundos(ex.descanso) + '" class="text-[11px] font-extrabold bg-zinc-800 text-zinc-200 rounded-lg px-3 py-1.5">⏱ Descanso ' + esc(ex.descanso) + '</button>' : '') +
+            '</div>' +
+          '</div>' +
+        '</div></div>';
+    });
+    html += '</div></div>' +
+      '<div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md px-5 pt-3 safe-bottom bg-zinc-950/95 backdrop-blur border-t border-white/5 z-30">' +
+        '<div id="timer" class="hidden mb-3 card rounded-2xl p-3 flex items-center justify-between"><span class="font-black text-2xl" id="timerTxt">0:00</span>' +
+        '<button id="timerParar" class="text-xs font-black uppercase text-zinc-400">Parar</button></div>' +
+        '<button id="bConcluir" class="btn">' + (feitos.length >= total ? '🔥 Concluir treino' : 'Concluir treino (' + feitos.length + '/' + total + ')') + '</button>' +
+      '</div>';
+    $app.innerHTML = html;
+
+    Array.prototype.forEach.call($app.querySelectorAll('[data-check]'), function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-check'), pos = feitos.indexOf(id);
+        if (pos >= 0) feitos.splice(pos, 1); else { feitos.push(id); if (navigator.vibrate) navigator.vibrate(30); }
+        S.treino.feitos = feitos; salvarTreinoLocal(); var y = window.scrollY; telaTreino(); window.scrollTo(0, y);
+      };
+    });
+    Array.prototype.forEach.call($app.querySelectorAll('[data-video]'), function (b) {
+      b.onclick = function () {
+        var ex = f.exercicios.find(function (e) { return String(e.id) === b.getAttribute('data-video'); });
+        abrirVideo(ex);
+      };
+    });
+    Array.prototype.forEach.call($app.querySelectorAll('[data-descanso]'), function (b) {
+      b.onclick = function () { iniciarTimer(parseInt(b.getAttribute('data-descanso'), 10)); };
+    });
+    document.getElementById('timerParar').onclick = pararTimer;
+    if (timerInt) ticTimer();
+    document.getElementById('bSairTreino').onclick = function () {
+      if (!feitos.length || confirm('Sair do treino? O que você marcou fica salvo para continuar depois.')) { S.treino = S.treino; S.tela = 'app'; S.emTreino = false; render(); }
+    };
+    document.getElementById('bConcluir').onclick = function () {
+      if (feitos.length < total && !confirm('Ainda faltam ' + (total - feitos.length) + ' exercício(s). Concluir mesmo assim?')) return;
+      modalConcluir(f);
+    };
+  }
+
+  // Cronômetro de descanso
+  var timerInt = null, timerFim = 0;
+  function ticTimer() {
+    var box = document.getElementById('timer'), txt = document.getElementById('timerTxt');
+    var r = Math.max(0, Math.round((timerFim - Date.now()) / 1000));
+    if (box) { box.classList.remove('hidden'); txt.textContent = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); }
+    if (r <= 0) { pararTimer(); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); toast('Descanso acabou, bora! 💪'); }
+  }
+  function iniciarTimer(seg) {
+    pararTimer();
+    timerFim = Date.now() + seg * 1000;
+    ticTimer(); timerInt = setInterval(ticTimer, 250);
+  }
+  function pararTimer() {
+    clearInterval(timerInt); timerInt = null; timerFim = 0;
+    var box = document.getElementById('timer'); if (box) box.classList.add('hidden');
+  }
+
+  function fecharModal() { $modal.innerHTML = ''; }
+  function abrirVideo(ex) {
+    var id = youtubeId(ex.video_url);
+    if (!id) {
+      var url = ex.video_url || ('https://www.youtube.com/results?search_query=' + encodeURIComponent('como fazer ' + ex.nome + ' execução correta'));
+      window.open(url, '_blank', 'noopener');
+      return;
+    }
+    $modal.innerHTML = '<div class="fixed inset-0 bg-black/90 z-[150] flex flex-col justify-center p-4" id="mFundo">' +
+      '<div class="max-w-md w-full mx-auto"><div class="flex justify-between items-center mb-3"><p class="font-black">' + esc(ex.nome) + '</p>' +
+      '<button id="mFechar" class="text-zinc-400 font-black text-xl px-2">✕</button></div>' +
+      '<div class="aspect-video rounded-2xl overflow-hidden bg-zinc-900"><iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div></div></div>';
+    document.getElementById('mFechar').onclick = fecharModal;
+  }
+
+  function modalConcluir(f) {
+    var escolhida = 0;
+    $modal.innerHTML = '<div class="fixed inset-0 bg-black/80 z-[150] flex items-end sm:items-center justify-center">' +
+      '<div class="bg-zinc-900 border border-white/10 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 safe-bottom fade">' +
+        '<p class="text-xl font-black">Treino concluído! 🔥</p><p class="text-sm text-zinc-400 mt-1">Como foi hoje?</p>' +
+        '<div class="flex justify-between my-5" id="emo">' + ['😫', '😕', '🙂', '😀', '🔥'].map(function (e, i) { return '<button data-s="' + (i + 1) + '" class="text-3xl w-14 h-14 rounded-2xl bg-zinc-800">' + e + '</button>'; }).join('') + '</div>' +
+        '<textarea id="mCom" rows="2" class="inp" placeholder="Algum recado para o Felipe? (opcional)"></textarea>' +
+        '<button id="mSalvar" class="btn mt-4">Salvar treino</button>' +
+        '<button id="mCancelar" class="w-full text-sm text-zinc-500 font-bold mt-3 py-2">Voltar</button>' +
+      '</div></div>';
+    Array.prototype.forEach.call($modal.querySelectorAll('[data-s]'), function (b) {
+      b.onclick = function () {
+        escolhida = parseInt(b.getAttribute('data-s'), 10);
+        Array.prototype.forEach.call($modal.querySelectorAll('[data-s]'), function (x) { x.className = 'text-3xl w-14 h-14 rounded-2xl ' + (x === b ? 'bg-orange-500' : 'bg-zinc-800'); });
+      };
+    });
+    document.getElementById('mCancelar').onclick = fecharModal;
+    document.getElementById('mSalvar').onclick = async function () {
+      var btn = this; btn.disabled = true; btn.textContent = 'Salvando...';
+      var com = document.getElementById('mCom').value.trim();
+      var ok = await registrarTreino(f, escolhida, com);
+      if (!ok) { btn.disabled = false; btn.textContent = 'Salvar treino'; return toast('Não salvou. Verifique a internet.'); }
+      S.treino = null; salvarTreinoLocal(); pararTimer();
+      var msg = 'Oi Felipe! Concluí o ' + f.titulo + ' hoje' + (escolhida ? ' ' + ['😫', '😕', '🙂', '😀', '🔥'][escolhida - 1] : '') + (com ? '. ' + com : '.');
+      $modal.innerHTML = '<div class="fixed inset-0 bg-black/80 z-[150] flex items-end sm:items-center justify-center">' +
+        '<div class="bg-zinc-900 border border-white/10 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 safe-bottom text-center fade">' +
+          '<p class="text-5xl">🏆</p><p class="text-xl font-black mt-3">Mandou bem!</p><p class="text-sm text-zinc-400 mt-1">' + treinosNoMes() + ' treino(s) este mês.</p>' +
+          '<a href="' + linkWhats(msg) + '" class="btn block mt-5 !bg-green-500">Avisar o Felipe no WhatsApp</a>' +
+          '<button id="mOk" class="w-full text-sm text-zinc-400 font-bold mt-3 py-2">Fechar</button>' +
+        '</div></div>';
+      document.getElementById('mOk').onclick = function () { fecharModal(); S.emTreino = false; S.aba = 'inicio'; render(); };
+    };
+  }
+
+  // ---------------------------------------------------------------
+  // Instalação no celular
+  // ---------------------------------------------------------------
+  var promptInstalar = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); promptInstalar = e; mostrarBannerInstalar(); });
+  function instalado() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
+  function ehIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+
+  function instrucoesInstalar() {
+    if (promptInstalar) {
+      promptInstalar.prompt();
+      promptInstalar.userChoice.then(function () { promptInstalar = null; var b = document.getElementById('banner'); if (b) b.remove(); });
+      return;
+    }
+    var ios = ehIOS();
+    $modal.innerHTML = '<div class="fixed inset-0 bg-black/80 z-[150] flex items-end justify-center" id="mFundo">' +
+      '<div class="bg-zinc-900 border border-white/10 w-full max-w-md rounded-t-3xl p-6 safe-bottom fade">' +
+        '<p class="text-xl font-black">Coloque o treino na tela do celular</p>' +
+        '<p class="text-sm text-zinc-400 mt-1 mb-4">Vira um ícone igual a um aplicativo, sem baixar nada.</p>' +
+        (ios
+          ? '<ol class="flex flex-col gap-3 text-sm font-bold"><li>1. Abra este link no <b class="text-orange-400">Safari</b></li><li>2. Toque no botão <b class="text-orange-400">Compartilhar</b> (quadrado com seta para cima)</li><li>3. Toque em <b class="text-orange-400">Adicionar à Tela de Início</b></li><li>4. Toque em <b class="text-orange-400">Adicionar</b></li></ol>'
+          : '<ol class="flex flex-col gap-3 text-sm font-bold"><li>1. Abra este link no <b class="text-orange-400">Chrome</b></li><li>2. Toque nos <b class="text-orange-400">3 pontinhos</b> no canto de cima</li><li>3. Toque em <b class="text-orange-400">Instalar app</b> ou <b class="text-orange-400">Adicionar à tela inicial</b></li></ol>') +
+        '<button id="mOk" class="btn mt-6">Entendi</button>' +
+      '</div></div>';
+    document.getElementById('mOk').onclick = fecharModal;
+  }
+
+  function mostrarBannerInstalar() {
+    if (instalado() || document.getElementById('banner')) return;
+    var ate = parseInt(localStorage.getItem('aluno_banner_ate') || '0', 10);
+    if (Date.now() < ate) return;
+    if (!promptInstalar && !/android|iphone|ipad|ipod/i.test(navigator.userAgent) && !ehIOS()) return;
+    var d = document.createElement('div');
+    d.id = 'banner';
+    d.className = 'fixed left-1/2 -translate-x-1/2 bottom-24 w-[calc(100%-2rem)] max-w-sm z-40 bg-orange-500 text-zinc-950 rounded-2xl p-3 flex items-center gap-3 shadow-2xl fade';
+    d.innerHTML = '<img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt=""><div class="flex-1 text-xs font-extrabold leading-tight">Coloque seu treino na tela do celular, igual a um app.</div>' +
+      '<button id="bBanner" class="bg-zinc-950 text-white text-xs font-black px-3 py-2 rounded-xl">Como?</button><button id="xBanner" class="font-black px-1">✕</button>';
+    document.body.appendChild(d);
+    document.getElementById('bBanner').onclick = instrucoesInstalar;
+    document.getElementById('xBanner').onclick = function () { localStorage.setItem('aluno_banner_ate', String(Date.now() + 7 * 864e5)); d.remove(); };
+  }
+
+  // ---------------------------------------------------------------
+  // Render principal
+  // ---------------------------------------------------------------
+  function render() {
+    pararTimer();
+    if (S.tela === 'carregando') {
+      $app.innerHTML = '<div class="min-h-screen flex items-center justify-center"><img src="/aluno/icon-192.png" class="w-16 h-16 rounded-2xl animate-pulse" alt=""></div>';
+      return;
+    }
+    if (S.tela === 'login') return telaLogin();
+    if (S.tela === 'cadastro') return telaCadastro();
+    if (S.tela === 'esqueci') return telaEsqueci();
+    if (S.tela === 'novaSenha') return telaNovaSenha();
+    if (S.tela === 'bloqueado') return telaBloqueado();
+    if (S.emTreino && S.treino) return telaTreino();
+
+    var corpo = S.aba === 'fichas' ? abaFichas() : S.aba === 'perfil' ? abaPerfil() : abaInicio();
+    $app.innerHTML = (DEMO ? '<div class="bg-orange-500 text-zinc-950 text-[11px] font-black text-center py-1.5 uppercase tracking-widest">Versão de teste · treino de exemplo</div>' : '') +
+      cabecalho() + corpo + navInferior();
+
+    Array.prototype.forEach.call($app.querySelectorAll('[data-aba]'), function (b) { b.onclick = function () { S.aba = b.getAttribute('data-aba'); render(); window.scrollTo(0, 0); }; });
+    Array.prototype.forEach.call($app.querySelectorAll('[data-dia]'), function (b) { b.onclick = function () { S.dia = parseInt(b.getAttribute('data-dia'), 10); render(); }; });
+    Array.prototype.forEach.call($app.querySelectorAll('[data-iniciar]'), function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-iniciar');
+        if (!S.treino || String(S.treino.fichaId) !== String(id)) S.treino = { fichaId: id, feitos: [] };
+        salvarTreinoLocal(); S.emTreino = true; render(); window.scrollTo(0, 0);
+      };
+    });
+    var cont = $app.querySelector('[data-continuar]');
+    if (cont) cont.onclick = function () { S.emTreino = true; render(); window.scrollTo(0, 0); };
+
+    if (S.aba === 'perfil') {
+      document.getElementById('bSair').onclick = sair;
+      document.getElementById('bInstalar').onclick = instrucoesInstalar;
+      document.getElementById('fPerfil').onsubmit = async function (e) {
+        e.preventDefault();
+        var nome = document.getElementById('pNome').value.trim(), wz = document.getElementById('pWhats').value.trim();
+        if (!DEMO) {
+          var r = await sb.from('alunos').update({ nome: nome, whatsapp: wz }).eq('id', S.user.id);
+          if (r.error) return toast('Não salvou, tente de novo.');
+        }
+        S.aluno.nome = nome; S.aluno.whatsapp = wz; toast('Perfil salvo!'); render();
+      };
+    }
+    mostrarBannerInstalar();
+  }
+
+  // ---------------------------------------------------------------
+  // Início
+  // ---------------------------------------------------------------
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/aluno/sw.js', { scope: '/aluno/' }).catch(function () {}); });
+  }
+
+  (async function iniciar() {
+    if (DEMO) { S.tela = 'login'; return render(); }
+    sb.auth.onAuthStateChange(function (evento, sessao) {
+      if (evento === 'PASSWORD_RECOVERY') { S.user = sessao && sessao.user; S.tela = 'novaSenha'; render(); }
+    });
+    var s = await sb.auth.getSession();
+    if (/type=recovery/.test(location.hash)) { S.tela = 'novaSenha'; return render(); }
+    if (s.data && s.data.session) { S.user = s.data.session.user; return entrar(); }
+    S.tela = 'login'; render();
+  })();
+})();
+</script>
+</body>
+</html>

@@ -10,6 +10,7 @@ const CFG = {
   evolution: (process.env.EVOLUTION_URL || 'http://localhost:8080').replace(/\/$/, ''),
   apiKey: process.env.AUTHENTICATION_API_KEY || '',
   instancia: process.env.INSTANCIA || 'felipe',
+  webhookUrl: process.env.WEBHOOK_URL || '', // webhook só desta instância (quando a Evolution é compartilhada)
   pix: process.env.PIX_CHAVE || '(peça a chave Pix ao Felipe)',
   site: (process.env.SITE || 'https://felipepersonal.com').replace(/\/$/, ''),
   notificar: (process.env.NOTIFICAR_NUMERO || '').replace(/\D/g, ''),
@@ -67,14 +68,25 @@ async function avisarFelipe(motivo, nome, numero, texto) {
   await enviar(CFG.notificar, preencher(M.aviso, { motivo, nome, numero, texto: (texto || '').slice(0, 200) }));
 }
 
+async function ligarWebhook() {
+  if (!CFG.webhookUrl) return;
+  try {
+    await evo('POST', `/webhook/set/${encodeURIComponent(CFG.instancia)}`, {
+      webhook: { enabled: true, url: CFG.webhookUrl, byEvents: false, base64: false, events: ['MESSAGES_UPSERT'] },
+    });
+    log('webhook da instância ligado:', CFG.webhookUrl);
+  } catch (e) { log('não consegui ligar o webhook (tento de novo em 15s):', e.message); setTimeout(ligarWebhook, 15000); }
+}
+
 async function garantirInstancia() {
   try {
     const lista = await evo('GET', `/instance/fetchInstances?instanceName=${encodeURIComponent(CFG.instancia)}`);
-    if (Array.isArray(lista) && lista.length) return log('instância já existe:', CFG.instancia);
+    if (Array.isArray(lista) && lista.length) { log('instância já existe:', CFG.instancia); return ligarWebhook(); }
   } catch (e) { /* 404 quando não existe */ }
   try {
     await evo('POST', '/instance/create', { instanceName: CFG.instancia, integration: 'WHATSAPP-BAILEYS', qrcode: true });
     log('instância criada:', CFG.instancia);
+    await ligarWebhook();
   } catch (e) { log('não consegui criar a instância (tento de novo em 15s):', e.message); setTimeout(garantirInstancia, 15000); }
 }
 

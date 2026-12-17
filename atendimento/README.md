@@ -45,6 +45,10 @@ No celular: **WhatsApp → Aparelhos conectados → Conectar aparelho**. O celul
 | Atualizar | `git pull && docker compose up -d --build` |
 | Parar tudo | `docker compose down` |
 
+**Servidor que já tem uma Evolution rodando** (caso do Felipe): suba só o robô com
+`docker compose -p consultoria -f compose-compartilhado.yml up -d --build`.
+Ele cria a instância `consultoria` com webhook próprio e não reinicia nada da Evolution existente.
+
 ## Cuidados
 - A Evolution API usa conexão **não oficial** do WhatsApp (como o WhatsApp Web). Use para **responder** quem te chama, nunca para disparo em massa, senão o número pode ser bloqueado.
 - A VM tem 2 GB de RAM; o conjunto usa ~600–800 MB. Se ela já roda outro sistema, acompanhe com `docker stats`.

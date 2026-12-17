@@ -49,6 +49,21 @@ No celular: **WhatsApp → Aparelhos conectados → Conectar aparelho**. O celul
 `docker compose -p consultoria -f compose-compartilhado.yml up -d --build`.
 Ele cria a instância `consultoria` com webhook próprio e não reinicia nada da Evolution existente.
 
+## Envio automático das planilhas
+
+Quando você aprova uma planilha em `felipepersonal.com/aluno/planilha.html`, o robô manda ao aluno,
+pelo WhatsApp da instância, o texto de apresentação e depois o PDF. Ele procura planilhas aprovadas
+no Supabase a cada 20 segundos (só chamadas de saída, nada novo aberto na internet).
+
+1. No `.env` do servidor, preencha `SUPABASE_URL` e `SUPABASE_SERVICE_KEY`
+   (Supabase > Project Settings > API, chave `service_role`). Essa chave fica só no servidor.
+2. Rode de novo o comando de subir o robô (com `--build`).
+3. Nos logs deve aparecer `envio de planilhas ligado`.
+
+Funciona mesmo com `ROBO_LIGADO=nao`: a chave geral desliga só as respostas automáticas.
+Se der erro (número inválido, WhatsApp desconectado), a planilha fica como "erro" no painel,
+com o motivo e um botão para tentar de novo.
+
 ## Cuidados
 - A Evolution API usa conexão **não oficial** do WhatsApp (como o WhatsApp Web). Use para **responder** quem te chama, nunca para disparo em massa, senão o número pode ser bloqueado.
 - A VM tem 2 GB de RAM; o conjunto usa ~600–800 MB. Se ela já roda outro sistema, acompanhe com `docker stats`.

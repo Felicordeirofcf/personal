@@ -274,6 +274,8 @@ http.createServer(async (req, res) => {
   setTimeout(garantirInstancia, 3000);
   lerListaContatos();
   setTimeout(cicloAprender, 10e3);
+  // planilhas aprovadas no painel: manda texto + PDF ao aluno (ver envios.js)
+  require('./envios').iniciarEnvios({ evo, instancia: CFG.instancia, log, aoEnviar: (id) => lembrar(enviadosPeloBot, id) });
 });
 
 module.exports = { intencao, textoDa };

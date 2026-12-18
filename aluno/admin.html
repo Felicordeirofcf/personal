@@ -673,7 +673,7 @@
     var pend = S.alunos.filter(function (a) { return !a.ativo; }).length;
     $app.innerHTML = '<header class="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-5 flex justify-between items-center gap-3 bg-[#090D14]/90 backdrop-blur border-b border-zinc-800"><div class="flex items-center gap-3 min-w-0"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
       '<div class="min-w-0"><p class="font-black display">Felipe Personal</p><p class="text-xs text-zinc-500 truncate">Central do personal · link dos alunos: ' + esc(linkAluno()) + '</p></div></div>' +
-      '<button id="bSair" class="b b-sm b-x shrink-0">Sair</button></header>' +
+      '<div class="flex items-center gap-2 shrink-0"><a href="/aluno/planilha.html" class="b b-sm b-p">Gerar planilha</a><button id="bSair" class="b b-sm b-x">Sair</button></div></header>' +
       (S.aba === 'geral' ? '<div class="mb-5"><p class="eyebrow">Central do personal</p><h1 class="display text-3xl sm:text-4xl font-black mt-1">Decisão técnica em primeiro plano.</h1><p class="muted mt-2 max-w-2xl">Alunos que precisam de você, anamneses, dores relatadas no check-in e mensalidades.</p></div>' : '') +
       (DEMO ? '<div class="bg-orange-500 text-zinc-950 text-xs font-black rounded-xl p-2 mb-4 text-center">VERSÃO DE TESTE · alunos de exemplo, nada é salvo de verdade</div>' : '') +
       '<nav class="flex gap-1 mb-4"><button data-aba="geral" class="tab ' + (S.aba === 'geral' ? 'on' : '') + '">Visão geral</button>' +

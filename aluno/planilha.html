@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Gerar planilha · Painel do Personal</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#090D14">
   <link rel="icon" type="image/png" href="/aluno/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
@@ -15,16 +15,18 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
   <script src="/aluno/config.js"></script>
   <script src="/aluno/planilha-pdf.js"></script>
+  <link rel="stylesheet" href="/aluno/evo.css">
   <style>
-    body { background: #09090b; }
-    .card { background: rgba(39,39,42,.45); border: 1px solid rgba(255,255,255,.06); }
-    .inp { width: 100%; background: #09090b; border: 1px solid #3f3f46; border-radius: .7rem; padding: .55rem .7rem; color: #fff; outline: none; font-weight: 600; font-size: .88rem; }
-    .inp:focus { border-color: #f97316; }
-    textarea.inp { min-height: 80px; font-weight: 500; }
-    .btn { background: #f97316; color: #09090b; font-weight: 900; padding: .7rem 1rem; border-radius: .8rem; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; }
+    /* mesmos componentes do painel (admin.html) sobre o /aluno/evo.css */
+    .card { background: #131B2E; border: 1px solid #27272a; border-radius: 1.25rem !important; }
+    .inp { width: 100%; background: #09090b; border: 1px solid #3f3f46; border-radius: .7rem; padding: .6rem .75rem; color: #fff; outline: none; font-weight: 600; font-size: .9rem; }
+    .inp:focus { border-color: #f97316; box-shadow: 0 0 0 3px rgba(249,115,22,.22); }
+    textarea.inp { min-height: 90px; font-weight: 500; }
+    .btn { background: #f97316; color: #09090b; font-weight: 800; min-height: 2.75rem; padding: .6rem 1rem; border-radius: .75rem; font-size: .85rem; }
+    .btn:hover { background: #fb923c; }
     .btn:disabled, .btn-g:disabled { opacity: .5; }
-    .btn-g { background: #27272a; color: #fff; font-weight: 800; padding: .6rem .9rem; border-radius: .8rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; display: inline-block; }
-    .mini { background: #27272a; color: #d4d4d8; font-weight: 900; border-radius: .5rem; width: 1.9rem; height: 1.9rem; font-size: .8rem; }
+    .btn-g { background: #0f172a; border: 1px solid #27272a; color: #fff; font-weight: 800; padding: .55rem .9rem; border-radius: .75rem; font-size: .8rem; display: inline-block; }
+    .mini { background: #1c2436; border: 1px solid #334155; color: #d4d4d8; font-weight: 900; border-radius: .5rem; width: 1.9rem; height: 1.9rem; font-size: .8rem; }
     .lbl { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .12em; color: #71717a; display: block; margin-bottom: .25rem; }
     .chip { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: .15rem .5rem; white-space: nowrap; }
   </style>
@@ -45,7 +47,7 @@
   var PLANO_DEMO = {"titulo":"Emagrecimento - Fase 1","resumo":"Três treinos de corpo inteiro por semana, com exercícios básicos para você aprender a técnica e ganhar força. Descansos curtos para manter o coração acelerado e gastar mais energia.","frequencia":"3x por semana, dias alternados","duracao_semanas":6,"orientacoes":["Antes de começar, faça 5 minutos de caminhada ou bicicleta leve.","Escolha uma carga em que as 2 últimas repetições fiquem difíceis, mas com a técnica certa.","Quando fizer todas as séries no máximo de repetições com folga, aumente um pouco a carga.","Beba água durante o treino e durma bem: o resultado vem do descanso também.","Sentiu dor articular (não é cansaço muscular)? Pare o exercício e me avise no WhatsApp."],"treinos":[{"nome":"Treino A","foco":"Corpo inteiro","dia_sugerido":"Segunda","exercicios":[{"id":"agachamento-taca","series":"3","reps":"12","descanso":"60s","dica":"Desça como se fosse sentar numa cadeira, peito aberto."},{"id":"supino-reto-halteres","series":"3","reps":"10-12","descanso":"60s","dica":"Desça os halteres até a linha do peito, sem bater."},{"id":"remada-baixa","series":"3","reps":"12","descanso":"60s","dica":"Puxe com as costas, ombros longe das orelhas."},{"id":"elevacao-pelvica","series":"3","reps":"15","descanso":"45s","dica":"Segure 1 segundo lá em cima, apertando o glúteo."},{"id":"prancha","series":"3","reps":"30s","descanso":"30s","dica":"Corpo reto da cabeça ao calcanhar."}]},{"nome":"Treino B","foco":"Corpo inteiro","dia_sugerido":"Quarta","exercicios":[{"id":"leg-press","series":"3","reps":"12","descanso":"60s","dica":"Não tire o quadril do banco na descida."},{"id":"puxada-frontal","series":"3","reps":"12","descanso":"60s","dica":"Leve a barra até o queixo, sem jogar o corpo."},{"id":"desenvolvimento-halteres","series":"3","reps":"10-12","descanso":"60s","dica":"Suba sem travar os cotovelos."},{"id":"stiff","series":"3","reps":"12","descanso":"60s","dica":"Coluna neutra, desça até sentir a parte de trás da coxa."},{"id":"abdominal-supra","series":"3","reps":"15","descanso":"30s","dica":"Solte o ar ao subir."}]},{"nome":"Treino C","foco":"Corpo inteiro","dia_sugerido":"Sexta","exercicios":[{"id":"afundo","series":"3","reps":"10 cada perna","descanso":"60s","dica":"Joelho de trás quase encosta no chão."},{"id":"flexao-joelhos","series":"3","reps":"10","descanso":"60s","dica":"Mantenha o abdômen firme."},{"id":"remada-unilateral","series":"3","reps":"12 cada lado","descanso":"60s","dica":"Puxe o halter em direção ao quadril."},{"id":"cadeira-abdutora","series":"3","reps":"15","descanso":"45s","dica":"Volte devagar, sem soltar o peso."},{"id":"elevacao-lateral","series":"3","reps":"12","descanso":"45s","dica":"Suba até a linha dos ombros."}]}],"mensagem":"Oi, {nome}! Sua planilha de treino está pronta 💪\n\nSão 3 treinos de corpo inteiro por semana, pensados para o seu objetivo e para o tempo que você tem. No PDF tem cada exercício com séries, repetições, descanso e um link para o vídeo curto mostrando a execução.\n\nComece com cargas confortáveis na primeira semana para pegar a técnica. Qualquer dúvida ou dor diferente, me chama aqui.\n\nBora começar!"};
 
   var S = {
-    tela: 'login', alunos: [], gestao: {}, bib: [], hist: [],
+    tela: 'login', alunos: [], gestao: {}, anam: {}, bib: [], hist: [],
     alunoId: '', f: { nome: '', whatsapp: '', idade: '', sexo: '', nivel: 'Iniciante', objetivo: '', dias: '3', minutos: '60', local: 'Academia', equipamentos: '', limitacoes: '', observacoes: '' },
     plano: null, avisos: [], ia: '', gerando: false, enviando: false, atual: null, fichas: true
   };
@@ -71,12 +73,15 @@
     if (DEMO) {
       S.alunos = [{ id: 'a1', nome: 'Ana Souza', whatsapp: '21999990001', objetivo: 'Emagrecer 6 kg', ativo: true }, { id: 'a2', nome: 'Bruno Lima', whatsapp: '21999990002', objetivo: 'Ganhar massa', ativo: true }];
       S.gestao = { a1: { anamnese: 'Sem lesões. Já treinou antes, parou há 1 ano.' } };
+      S.anam = { a1: { idade: '34', frequencia: '3', tempo: '60 min', local: 'Academia completa', experiencia: 'Iniciante (menos de 6 meses)', lesoes: 'Dor leve no joelho direito ao correr', parq: ['nao', 'nao', 'nao', 'nao', 'nao', 'nao', 'nao'] } };
       return;
     }
     var r1 = await sb.from('alunos').select('id, nome, whatsapp, objetivo, ativo').order('nome');
     var r2 = await sb.from('alunos_gestao').select('aluno_id, anamnese, anotacoes');
+    var r3 = await sb.from('anamneses').select('aluno_id, dados');
     S.alunos = r1.data || [];
     S.gestao = {}; (r2.data || []).forEach(function (g) { S.gestao[g.aluno_id] = g; });
+    S.anam = {}; (r3.data || []).forEach(function (x) { S.anam[x.aluno_id] = x.dados || {}; });
     await carregarHist();
   }
   async function carregarHist() {
@@ -103,8 +108,8 @@
   function telaLogin() {
     $app.innerHTML = '<div class="min-h-[80vh] flex flex-col justify-center max-w-sm mx-auto">' +
       '<img src="/aluno/icon-192.png" class="w-14 h-14 rounded-2xl mb-4" alt="">' +
-      '<h1 class="text-2xl font-black">Gerar planilha</h1><p class="text-zinc-400 text-sm mb-6">A IA sugere, você revisa e aprova. O aluno recebe o PDF no WhatsApp.</p>' +
-      (DEMO ? '<div class="card rounded-xl p-3 text-sm text-zinc-300 mb-4">Versão de teste: a planilha é um exemplo fixo e nada é enviado.</div>' : '') +
+      '<p class="eyebrow">Central do personal</p><h1 class="display text-3xl font-black mt-1">Gerar planilha</h1><p class="muted text-sm mt-1 mb-6">A IA sugere, você revisa e aprova. O aluno recebe o PDF no WhatsApp.</p>' +
+      (DEMO ? '<div class="notice n-info mb-4">Versão de teste: a planilha é um exemplo fixo e nada é enviado.</div>' : '') +
       '<form id="fLogin" class="flex flex-col gap-3"><input id="e" type="email" class="inp" placeholder="E-mail" ' + (DEMO ? '' : 'required') + '>' +
       '<input id="s" type="password" class="inp" placeholder="Senha" ' + (DEMO ? '' : 'required') + '><button class="btn">Entrar</button></form></div>';
     document.getElementById('fLogin').onsubmit = async function (ev) {
@@ -132,7 +137,7 @@
 
   function blocoAluno() {
     var ativos = S.alunos.filter(function (a) { return a.ativo; });
-    return '<section class="card rounded-2xl p-4 sm:p-5 mb-4"><h2 class="font-black text-lg mb-3">1. Aluno</h2>' +
+    return '<section class="card rounded-2xl p-4 sm:p-5 mb-4"><p class="eyebrow">Passo 1</p><h2 class="display font-black text-xl mt-1 mb-3">Aluno</h2>' +
       '<label class="block mb-3"><span class="lbl">Aluno da área do aluno</span><select id="selAluno" class="inp">' + opt('', S.alunoId, 'Outro (só gerar e enviar o PDF)') +
       ativos.map(function (a) { return opt(a.id, S.alunoId, a.nome || a.whatsapp); }).join('') + '</select></label>' +
       '<div class="grid sm:grid-cols-2 gap-3 mb-3">' + campo('Nome', 'nome', '', 'placeholder="Nome do aluno"') + campo('WhatsApp com DDD', 'whatsapp', '', 'inputmode="tel" placeholder="21 99999-9999"') + '</div>' +
@@ -178,7 +183,7 @@
         '<button class="btn-g" data-tirar-treino="' + ti + '">Tirar treino</button></div>' + exs +
         '<button class="btn-g mt-3" data-add-ex="' + ti + '">+ Exercício</button></div>';
     }).join('');
-    return '<section class="mb-4"><h2 class="font-black text-lg mb-1">2. Revise a planilha</h2><p class="text-sm text-zinc-400 mb-3">Sugestão da IA' + (S.ia ? ' (' + esc(S.ia === 'claude' ? 'Claude' : S.ia === 'gemini' ? 'Gemini' : S.ia) + ')' : '') + '. Mude o que quiser antes de aprovar.</p>' + avisos +
+    return '<section class="mb-4"><p class="eyebrow">Passo 2</p><h2 class="display font-black text-xl mt-1 mb-1">Revise a planilha</h2><p class="text-sm muted mb-3">Sugestão da IA' + (S.ia ? ' (' + esc(S.ia === 'claude' ? 'Claude' : S.ia === 'gemini' ? 'Gemini' : S.ia) + ')' : '') + '. Mude o que quiser antes de aprovar.</p>' + avisos +
       '<div class="card rounded-2xl p-4 mb-3 grid gap-3">' +
       '<label><span class="lbl">Título</span><input class="inp" data-p="titulo" value="' + esc(p.titulo) + '"></label>' +
       '<div class="grid grid-cols-2 gap-3"><label><span class="lbl">Frequência</span><input class="inp" data-p="frequencia" value="' + esc(p.frequencia) + '"></label>' +
@@ -194,7 +199,7 @@
     var st = a ? '<div class="rounded-xl p-3 mb-3 text-sm ' + (a.status === 'enviada' ? 'bg-emerald-500/15 text-emerald-200' : a.status === 'erro' ? 'bg-red-500/15 text-red-200' : 'bg-zinc-800 text-zinc-200') + '">' +
       ({ aprovada: 'Aprovada. Esperando o robô do WhatsApp enviar...', enviando: 'O robô está enviando agora...', enviada: 'Enviada ao aluno no WhatsApp.', erro: 'O robô não conseguiu enviar: ' + esc(a.erro || '') + '. Use o botão abaixo para mandar pelo seu WhatsApp.' }[a.status] || esc(a.status)) +
       '</div>' : '';
-    return '<section class="card rounded-2xl p-4 sm:p-5 mb-4"><h2 class="font-black text-lg mb-3">3. Mensagem e envio</h2>' +
+    return '<section class="card rounded-2xl p-4 sm:p-5 mb-4"><p class="eyebrow">Passo 3</p><h2 class="display font-black text-xl mt-1 mb-3">Mensagem e envio</h2>' +
       '<label class="block mb-3"><span class="lbl">Texto que o aluno recebe junto com o PDF ({nome} vira o primeiro nome)</span><textarea class="inp" data-p="mensagem" style="min-height:170px">' + esc(S.plano.mensagem) + '</textarea></label>' +
       (S.alunoId ? '<label class="flex gap-2 items-start text-sm text-zinc-300 mb-3"><input id="cFichas" type="checkbox" class="mt-1 accent-orange-500" ' + (S.fichas ? 'checked' : '') + '>' +
         '<span>Também colocar estes treinos na área do aluno (troca as fichas atuais dele)</span></label>' : '') + st +
@@ -207,7 +212,7 @@
   function blocoHist() {
     if (DEMO || !S.hist.length) return '';
     var cor = { rascunho: 'bg-zinc-700', aprovada: 'bg-amber-500 text-zinc-950', enviando: 'bg-amber-500 text-zinc-950', enviada: 'bg-emerald-500 text-zinc-950', erro: 'bg-red-500 text-white' };
-    return '<section class="card rounded-2xl p-4 sm:p-5"><h2 class="font-black text-lg mb-3">Últimas planilhas</h2>' + S.hist.map(function (h) {
+    return '<section class="card rounded-2xl p-4 sm:p-5"><p class="eyebrow">Histórico</p><h2 class="display font-black text-xl mt-1 mb-3">Últimas planilhas</h2>' + S.hist.map(function (h) {
       return '<div class="flex items-center gap-2 py-2 border-t border-zinc-800 first:border-0"><div class="flex-1 min-w-0"><p class="font-bold truncate">' + esc(h.nome_aluno || 'Aluno') + '</p>' +
         '<p class="text-xs text-zinc-500">' + brHora(h.criado_em) + (h.erro && h.status === 'erro' ? ' · ' + esc(h.erro) : '') + '</p></div>' +
         '<span class="chip ' + (cor[h.status] || 'bg-zinc-700') + '">' + esc(h.status) + '</span>' +
@@ -218,10 +223,11 @@
 
   function render() {
     if (S.tela === 'login') return telaLogin();
-    $app.innerHTML = '<header class="flex justify-between items-center mb-4 gap-3"><div class="flex items-center gap-3 min-w-0"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
-      '<div class="min-w-0"><p class="font-black">Gerar planilha com IA</p><p class="text-xs text-zinc-500">A IA sugere, você revisa e aprova.</p></div></div>' +
-      '<a href="/aluno/admin.html" class="btn-g shrink-0">Painel</a></header>' +
-      (DEMO ? '<div class="bg-orange-500 text-zinc-950 text-xs font-black rounded-xl p-2 mb-4 text-center">VERSÃO DE TESTE · planilha de exemplo, nada é enviado de verdade</div>' : '') +
+    $app.innerHTML = '<header class="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-5 flex justify-between items-center gap-3 bg-[#090D14]/90 backdrop-blur border-b border-zinc-800"><div class="flex items-center gap-3 min-w-0"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
+      '<div class="min-w-0"><p class="font-black display">Felipe Personal</p><p class="text-xs text-zinc-500 truncate">Central do personal · gerar planilha</p></div></div>' +
+      '<a href="/aluno/admin.html" class="b b-sm b-d shrink-0">Voltar ao painel</a></header>' +
+      '<div class="mb-5"><p class="eyebrow">Planilha com IA</p><h1 class="display text-3xl sm:text-4xl font-black mt-1">A IA sugere, você decide.</h1><p class="muted mt-2 max-w-2xl">Revise e ajuste os treinos. Ao aprovar, o aluno recebe o PDF e a mensagem no WhatsApp.</p></div>' +
+      (DEMO ? '<div class="notice n-info mb-4">Versão de teste: planilha de exemplo, nada é enviado de verdade.</div>' : '') +
       blocoAluno() + blocoPlano() + blocoHist();
     ligar();
   }
@@ -234,7 +240,27 @@
     var g = S.gestao[a.id] || {};
     S.f.nome = a.nome || ''; S.f.whatsapp = a.whatsapp || '';
     if (a.objetivo) S.f.objetivo = a.objetivo;
-    if (g.anamnese && !S.f.limitacoes) S.f.limitacoes = g.anamnese;
+    var d = S.anam[a.id] || {};
+    // anamnese que o aluno preencheu na área dele
+    if (d.objetivo) S.f.objetivo = d.objetivo + (d.objetivo_detalhe ? ' - ' + d.objetivo_detalhe : '');
+    if (d.idade) S.f.idade = soNumeros(d.idade);
+    var fr = soNumeros(d.frequencia); if (['2', '3', '4', '5', '6'].indexOf(fr) >= 0) S.f.dias = fr;
+    var mi = soNumeros(d.tempo); if (['30', '45', '60', '75', '90'].indexOf(mi) >= 0) S.f.minutos = mi;
+    var lo = String(d.local || '').toLowerCase();
+    if (lo.indexOf('condom') >= 0) S.f.local = 'Condomínio';
+    else if (lo.indexOf('academia') >= 0) S.f.local = 'Academia';
+    else if (lo.indexOf('casa') >= 0) { S.f.local = 'Casa'; if (lo.indexOf('sem equip') >= 0 && !S.f.equipamentos) S.f.equipamentos = 'Sem equipamentos'; }
+    else if (lo.indexOf('livre') >= 0) S.f.local = 'Ao ar livre';
+    var ex = String(d.experiencia || '');
+    ['Iniciante', 'Intermediário', 'Avançado'].forEach(function (n) { if (ex.indexOf(n) === 0) S.f.nivel = n; });
+    var saude = [];
+    [['lesoes', 'Lesões e dores'], ['doencas', 'Doenças'], ['medicamentos', 'Medicamentos'], ['cirurgias', 'Cirurgias']].forEach(function (c) { if (d[c[0]]) saude.push(c[1] + ': ' + d[c[0]]); });
+    var sims = (d.parq || []).filter(function (x) { return x === 'sim'; }).length;
+    if (sims) saude.push('PAR-Q: ' + sims + ' resposta(s) Sim, liberação médica recomendada');
+    if (g.anamnese) saude.push(g.anamnese);
+    if (saude.length) S.f.limitacoes = saude.join('\n');
+    var obs = [d.peso ? 'Peso ' + d.peso + ' kg' : '', d.altura ? 'altura ' + d.altura + ' cm' : '', d.rotina ? 'Rotina: ' + d.rotina : '', d.obs || ''].filter(Boolean);
+    if (obs.length && !S.f.observacoes) S.f.observacoes = obs.join('. ');
   }
 
   async function gerar() {
@@ -288,7 +314,7 @@
     if (del.error) throw new Error('Não consegui trocar as fichas: ' + del.error.message);
     for (var i = 0; i < S.plano.treinos.length; i++) {
       var t = S.plano.treinos[i];
-      var r = await sb.from('fichas').insert({ aluno_id: alunoId, titulo: t.nome + (t.foco ? ' · ' + t.foco : ''), dia_semana: DIAS.indexOf(t.dia_sugerido) >= 0 ? t.dia_sugerido : 'Segunda', observacao: i === 0 ? (S.plano.orientacoes || []).join('\n') : '' }).select().single();
+      var r = await sb.from('fichas').insert({ aluno_id: alunoId, titulo: t.nome, foco: t.foco || null, dia_semana: DIAS.indexOf(t.dia_sugerido) >= 0 ? t.dia_sugerido : 'Segunda', observacao: i === 0 ? (S.plano.orientacoes || []).join('\n') : '' }).select().single();
       if (r.error) throw new Error('Não consegui criar a ficha: ' + r.error.message);
       var exs = (t.exercicios || []).map(function (e, k) {
         var b = bibPor[e.id] || {};

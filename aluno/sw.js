@@ -1,8 +1,9 @@
 // Service worker da Área do Aluno: deixa o app abrir rápido e funcionar com internet fraca.
 // Troque a versão quando mudar arquivos para os celulares baixarem a nova.
-const VERSAO = 'aluno-v3';
+const VERSAO = 'aluno-v4';
 const ARQUIVOS = [
-  '/aluno/', '/aluno/index.html', '/aluno/config.js', '/aluno/manifest.webmanifest',
+  '/aluno/', '/aluno/index.html', '/aluno/config.js',
+  '/aluno/evo.css', '/aluno/manifest.webmanifest',
   '/aluno/icon-192.png', '/aluno/icon-512.png', '/aluno/apple-touch-icon.png'
 ];
 

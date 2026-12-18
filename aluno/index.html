@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Área do Aluno · Felipe Personal</title>
-  <meta name="description" content="Seu treino do dia, vídeos de execução e contato direto com o Felipe.">
+  <meta name="description" content="Seu treino, sua constância e contato direto com o Felipe.">
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#090D14">
   <link rel="manifest" href="/aluno/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/aluno/icon-192.png">
   <link rel="apple-touch-icon" href="/aluno/apple-touch-icon.png">
@@ -14,34 +14,16 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Meu Treino">
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Montserrat', 'sans-serif'] } } } }</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/aluno/config.js"></script>
-  <style>
-    html, body { background: #09090b; overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
-    .safe-top { padding-top: max(1rem, env(safe-area-inset-top)); }
-    .safe-bottom { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
-    .card { background: rgba(39,39,42,.45); border: 1px solid rgba(255,255,255,.06); }
-    .inp { width: 100%; background: #09090b; border: 1px solid #3f3f46; border-radius: .9rem; padding: .9rem 1rem; color: #fff; outline: none; font-weight: 600; }
-    .inp:focus { border-color: #f97316; }
-    .btn { width: 100%; background: #f97316; color: #09090b; font-weight: 900; padding: 1rem; border-radius: 1rem; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; }
-    .btn:active { transform: scale(.98); }
-    .btn:disabled { opacity: .5; }
-    .btn-ghost { width: 100%; background: #27272a; color: #fff; font-weight: 800; padding: .9rem; border-radius: 1rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
-    .fade { animation: fade .25s ease; }
-    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-  </style>
+  <link rel="stylesheet" href="/aluno/evo.css">
 </head>
-<body class="font-sans text-zinc-100 antialiased">
-  <div id="app" class="min-h-screen max-w-md mx-auto relative"></div>
-  <div id="toast" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-[200] bg-orange-500 text-zinc-950 font-extrabold px-5 py-2.5 rounded-full shadow-lg text-sm"></div>
+<body class="antialiased">
+  <div id="app" class="min-h-screen"></div>
+  <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[200] bg-orange-500 text-zinc-950 font-extrabold px-5 py-2.5 rounded-full shadow-lg text-sm text-center max-w-[90vw]"></div>
   <div id="modal"></div>
+  <div id="print"></div>
 
 <script>
 (function () {
@@ -51,37 +33,42 @@
   // Configuração e utilidades
   // ---------------------------------------------------------------
   var CFG = window.AREA_CONFIG || {};
+  var NOME_PERSONAL = CFG.nomePersonal || 'Felipe Ferreira';
+  var CREF = 'CREF 071550-RJ';
   var DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   var DIAS_CURTOS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-  var ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0]; // começa na segunda
+  var ORDEM_SEMANA = [1, 2, 3, 4, 5, 6, 0];
+  var EMO = ['', '😫', '😕', '🙂', '😀', '🔥'];
+  var LOCAIS_DOR = ['Sem dor localizada', 'Ombro direito', 'Ombro esquerdo', 'Coluna cervical', 'Coluna lombar', 'Quadril', 'Joelho direito', 'Joelho esquerdo', 'Tornozelo / pé', 'Outro local'];
+  var PARQ = [
+    'Algum médico já disse que você tem problema de coração e que só deve fazer atividade física com supervisão de profissionais de saúde?',
+    'Você sente dor no peito quando pratica atividade física?',
+    'No último mês, você sentiu dor no peito quando praticou atividade física?',
+    'Você perde o equilíbrio por tontura ou já perdeu a consciência?',
+    'Você tem algum problema ósseo ou articular que pode piorar com a atividade física?',
+    'Você toma hoje algum remédio para pressão arterial ou para o coração?',
+    'Existe alguma outra razão pela qual você não deveria praticar atividade física?'
+  ];
   var $app = document.getElementById('app');
   var $modal = document.getElementById('modal');
-  var sb = null;
   var DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
+  var sb = (!DEMO && window.supabase) ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey) : null;
 
-  if (!DEMO && window.supabase) {
-    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
-  }
-
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-  function toast(msg) {
-    var t = document.getElementById('toast');
-    t.textContent = msg; t.classList.remove('hidden');
-    clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add('hidden'); }, 2600);
-  }
-  function hojeIdx() { return new Date().getDay(); }
-  function dataBR(iso) { return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add('hidden'); }, 2800); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function isoDia(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function hojeISO() { return isoDia(new Date()); }
+  function diaDe(ts) { return isoDia(new Date(ts)); }
+  function dataBR(ts) { return new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); }
+  function dataLonga(ts) { return new Date(ts).toLocaleDateString('pt-BR'); }
   function primeiroNome(n) { return (n || 'Aluno').trim().split(/\s+/)[0]; }
   function linkWhats(msg) { return 'https://wa.me/' + (CFG.whatsapp || '') + '?text=' + encodeURIComponent(msg); }
-  function youtubeId(url) {
-    if (!url) return '';
-    var m = String(url).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
-    return m ? m[1] : '';
-  }
+  function num(v) { if (v === '' || v == null) return null; var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+  function fmt(n) { return n == null ? '' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
+  function todos(root, sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }
+  function liga(id, fn) { var el = document.getElementById(id); if (el) el.onclick = fn; }
+  function youtubeId(url) { var m = String(url || '').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : ''; }
   function segundos(txt) {
     if (!txt) return 0;
     var s = String(txt).toLowerCase().replace(',', '.');
@@ -90,129 +77,195 @@
     var n = s.match(/[\d.]+/);
     return n ? Math.round(parseFloat(n[0])) : 0;
   }
+  function nSeries(ex) { var n = parseInt(ex.series, 10); return isNaN(n) || n < 1 ? 3 : Math.min(n, 10); }
+  function letra(i) { return String.fromCharCode(65 + i); }
 
   // ---------------------------------------------------------------
-  // Dados de demonstração (usados só enquanto o Supabase não estiver configurado)
+  // Demonstração (só quando o Supabase não está configurado)
   // ---------------------------------------------------------------
   var DEMO_FICHAS = [
-    { id: 1, titulo: 'Treino A · Inferiores', dia_semana: 'Segunda', observacao: 'Aqueça 5 min na bike antes de começar.', exercicios: [
-      { id: 11, nome: 'Agachamento livre', series: '4', reps: '10-12', carga: 'RIR 2', descanso: '90s', dica: 'Desça até a coxa ficar paralela ao chão, joelhos na direção dos pés.' },
-      { id: 12, nome: 'Leg press 45°', series: '3', reps: '12', carga: '', descanso: '60s', dica: '' },
-      { id: 13, nome: 'Cadeira extensora', series: '3', reps: '15', carga: '', descanso: '45s', dica: 'Segure 1 segundo lá em cima.' },
-      { id: 14, nome: 'Stiff com halteres', series: '3', reps: '12', carga: '', descanso: '60s', dica: 'Coluna neutra, quadril vai para trás.' },
-      { id: 15, nome: 'Panturrilha em pé', series: '4', reps: '15-20', carga: '', descanso: '30s', dica: '' }
+    { id: 1, titulo: 'Treino A · Inferiores', dia_semana: 'Segunda', foco: 'Quadríceps e glúteos', observacao: 'Aqueça 5 min na bike antes de começar.', exercicios: [
+      { id: 11, nome: 'Agachamento livre', series: '4', reps: '10-12', rir: '2', descanso: '90s', cadencia: '3-0-1', dica: 'Desça até a coxa ficar paralela ao chão, joelhos na direção dos pés.' },
+      { id: 12, nome: 'Leg press 45°', series: '3', reps: '12', rir: '2', descanso: '60s', dica: '' },
+      { id: 13, nome: 'Cadeira extensora', series: '3', reps: '15', rir: '1', descanso: '45s', dica: 'Segure 1 segundo lá em cima.' },
+      { id: 14, nome: 'Stiff com halteres', series: '3', reps: '12', rir: '2', descanso: '60s', dica: 'Coluna neutra, quadril vai para trás.' }
     ]},
-    { id: 2, titulo: 'Treino B · Superiores', dia_semana: 'Quarta', observacao: '', exercicios: [
-      { id: 21, nome: 'Supino reto com halteres', series: '4', reps: '10', carga: 'RIR 2', descanso: '90s', dica: '' },
-      { id: 22, nome: 'Puxada frontal', series: '4', reps: '10-12', carga: '', descanso: '60s', dica: 'Puxe com as costas, não com os braços.' },
-      { id: 23, nome: 'Remada baixa', series: '3', reps: '12', carga: '', descanso: '60s', dica: '' },
-      { id: 24, nome: 'Desenvolvimento com halteres', series: '3', reps: '12', carga: '', descanso: '60s', dica: '' },
-      { id: 25, nome: 'Prancha', series: '3', reps: '30s', carga: '', descanso: '30s', dica: '' }
+    { id: 2, titulo: 'Treino B · Superiores', dia_semana: 'Quarta', foco: 'Peito, costas e ombros', observacao: '', exercicios: [
+      { id: 21, nome: 'Supino reto com halteres', series: '4', reps: '10', rir: '2', descanso: '90s', dica: '' },
+      { id: 22, nome: 'Puxada frontal', series: '4', reps: '10-12', rir: '2', descanso: '60s', dica: 'Puxe com as costas, não com os braços.' },
+      { id: 23, nome: 'Desenvolvimento com halteres', series: '3', reps: '12', rir: '2', descanso: '60s', dica: '' }
     ]},
-    { id: 3, titulo: 'Treino C · Corpo todo', dia_semana: 'Sexta', observacao: 'Ritmo mais rápido, descanso curto.', exercicios: [
-      { id: 31, nome: 'Afundo alternado', series: '3', reps: '12 cada perna', carga: '', descanso: '45s', dica: '' },
-      { id: 32, nome: 'Flexão de braço', series: '3', reps: 'máximo', carga: '', descanso: '45s', dica: 'Pode apoiar os joelhos.' },
-      { id: 33, nome: 'Remada curvada', series: '3', reps: '12', carga: '', descanso: '45s', dica: '' },
-      { id: 34, nome: 'Elevação pélvica', series: '3', reps: '15', carga: '', descanso: '45s', dica: '' }
+    { id: 3, titulo: 'Treino C · Corpo todo', dia_semana: 'Sexta', foco: 'Resistência e core', observacao: 'Ritmo mais rápido, descanso curto.', exercicios: [
+      { id: 31, nome: 'Afundo alternado', series: '3', reps: '12 cada perna', descanso: '45s', dica: '' },
+      { id: 32, nome: 'Prancha', series: '3', reps: '30s', descanso: '30s', dica: '' }
     ]}
   ];
+  function demoLer(k, padrao) { try { return JSON.parse(localStorage.getItem('aluno_demo_' + k) || 'null') || padrao; } catch (e) { return padrao; } }
+  function demoGravar(k, v) { localStorage.setItem('aluno_demo_' + k, JSON.stringify(v)); }
 
   // ---------------------------------------------------------------
   // Estado
   // ---------------------------------------------------------------
   var S = {
-    tela: 'carregando',      // carregando | login | cadastro | esqueci | novaSenha | bloqueado | app
-    aba: 'inicio',           // inicio | fichas | perfil
-    user: null, aluno: null,
-    fichas: [], historico: [], medidas: [],
-    dia: hojeIdx(),
-    treino: null             // { fichaId, feitos: [ids] }
+    tela: 'carregando',   // carregando | login | cadastro | esqueci | novaSenha | app
+    aba: 'painel',        // painel | treino | checkin | perfil | anamnese
+    user: null, aluno: null, anam: null,
+    fichas: [], historico: [], medidas: [], checkins: [], series: [],
+    split: null
   };
 
-  function salvarTreinoLocal() {
-    if (S.treino) localStorage.setItem('aluno_treino', JSON.stringify(S.treino));
-    else localStorage.removeItem('aluno_treino');
-  }
-  try { S.treino = JSON.parse(localStorage.getItem('aluno_treino') || 'null'); } catch (e) { S.treino = null; }
-
   // ---------------------------------------------------------------
-  // Acesso a dados
+  // Dados
   // ---------------------------------------------------------------
   async function carregarDados() {
     if (DEMO) {
-      S.aluno = { nome: 'Aluno Teste', email: 'demo@felipepersonal.com', whatsapp: '', ativo: true };
+      S.aluno = { nome: 'Aluno Teste', email: 'demo@felipepersonal.com', whatsapp: '', ativo: true, objetivo: '' };
       S.fichas = DEMO_FICHAS;
-      try { S.historico = JSON.parse(localStorage.getItem('aluno_demo_hist') || '[]'); } catch (e) { S.historico = []; }
-      try { S.medidas = JSON.parse(localStorage.getItem('aluno_demo_med') || '[]'); } catch (e) { S.medidas = []; }
+      S.historico = demoLer('hist', []); S.medidas = demoLer('med', []); S.checkins = demoLer('chk', []);
+      S.series = demoLer('ser', []); S.anam = demoLer('anam', null);
       return;
     }
-    var a = await sb.from('alunos').select('*').eq('id', S.user.id).maybeSingle();
-    S.aluno = a.data || { nome: '', email: S.user.email, ativo: false };
-    if (!S.aluno.ativo) { S.fichas = []; S.historico = []; return; }
-    var f = await sb.from('fichas').select('*, exercicios(*)').eq('aluno_id', S.user.id).order('criado_em');
-    S.fichas = (f.data || []).map(function (x) {
-      x.exercicios = (x.exercicios || []).sort(function (p, q) { return (p.ordem || 0) - (q.ordem || 0); });
-      return x;
-    });
-    var h = await sb.from('historico').select('*').eq('aluno_id', S.user.id).order('concluido_em', { ascending: false }).limit(60);
-    S.historico = h.data || [];
-    var m = await sb.from('medidas').select('*').eq('aluno_id', S.user.id).order('data', { ascending: false }).limit(30);
-    S.medidas = m.data || [];
+    var uid = S.user.id;
+    var r = await Promise.all([
+      sb.from('alunos').select('*').eq('id', uid).maybeSingle(),
+      sb.from('fichas').select('*, exercicios(*)').eq('aluno_id', uid).order('criado_em'),
+      sb.from('historico').select('*').eq('aluno_id', uid).order('concluido_em', { ascending: false }).limit(200),
+      sb.from('medidas').select('*').eq('aluno_id', uid).order('data', { ascending: false }).limit(40),
+      sb.from('anamneses').select('*').eq('aluno_id', uid).maybeSingle(),
+      sb.from('checkins').select('*').eq('aluno_id', uid).order('criado_em', { ascending: false }).limit(30),
+      sb.from('series_log').select('*').eq('aluno_id', uid).order('criado_em', { ascending: false }).limit(800)
+    ]);
+    S.aluno = r[0].data || { nome: '', email: S.user.email, ativo: false };
+    S.fichas = (r[1].data || []).map(function (x) { x.exercicios = (x.exercicios || []).sort(function (p, q) { return (p.ordem || 0) - (q.ordem || 0); }); return x; });
+    S.historico = r[2].data || [];
+    S.medidas = r[3].data || [];
+    S.anam = r[4].data || null;
+    S.checkins = r[5].data || [];
+    S.series = r[6].data || [];
   }
 
-  function hojeISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  async function inserir(tabela, chaveDemo, lista, item, limite) {
+    if (DEMO) {
+      item.id = Date.now(); item.criado_em = item.criado_em || new Date().toISOString();
+      lista.unshift(item); demoGravar(chaveDemo, lista.slice(0, limite)); return item;
+    }
+    var r = await sb.from(tabela).insert(Object.assign({ aluno_id: S.user.id }, item)).select().single();
+    if (r.error) return null;
+    lista.unshift(r.data); return r.data;
+  }
+  function registrarTreino(f, sensacao, comentario) {
+    return inserir('historico', 'hist', S.historico, { ficha_id: f.id, titulo: f.titulo, sensacao: sensacao || null, comentario: comentario || null, concluido_em: new Date().toISOString() }, 200);
+  }
+  function registrarSerie(f, ex, n, carga, reps, rpe) {
+    return inserir('series_log', 'ser', S.series, { ficha_id: f.id, exercicio: ex.nome, serie: n, carga: carga, reps: reps, rpe: rpe }, 800);
+  }
+  function registrarCheckin(c) { return inserir('checkins', 'chk', S.checkins, c, 30); }
   async function registrarMedida(peso, cintura) {
     var item = { data: hojeISO(), peso: peso, cintura: cintura };
-    if (DEMO) {
-      S.medidas.unshift(item);
-      localStorage.setItem('aluno_demo_med', JSON.stringify(S.medidas.slice(0, 30)));
-      return true;
-    }
-    var r = await sb.from('medidas').insert({ aluno_id: S.user.id, data: item.data, peso: peso, cintura: cintura }).select().single();
+    if (DEMO) { S.medidas.unshift(item); demoGravar('med', S.medidas.slice(0, 40)); return true; }
+    var r = await sb.from('medidas').insert(Object.assign({ aluno_id: S.user.id }, item)).select().single();
     if (r.error) return false;
-    S.medidas.unshift(r.data);
+    S.medidas.unshift(r.data); return true;
+  }
+  async function salvarAnamnese(dados) {
+    var reg = { aluno_id: S.user.id, dados: dados, atualizado_em: new Date().toISOString() };
+    if (DEMO) { S.anam = reg; demoGravar('anam', reg); return true; }
+    var r = await sb.from('anamneses').upsert(reg).select().single();
+    if (r.error) { toast('Não salvou: ' + r.error.message); return false; }
+    S.anam = r.data;
+    if (!S.aluno.objetivo && dados.objetivo) {
+      var obj = dados.objetivo + (dados.objetivo_detalhe ? ': ' + dados.objetivo_detalhe : '');
+      await sb.from('alunos').update({ objetivo: obj }).eq('id', S.user.id);
+      S.aluno.objetivo = obj;
+    }
     return true;
   }
 
-  async function registrarTreino(ficha, sensacao, comentario) {
-    var item = { ficha_id: ficha.id, titulo: ficha.titulo, sensacao: sensacao || null, comentario: comentario || null, concluido_em: new Date().toISOString() };
-    if (DEMO) {
-      S.historico.unshift(item);
-      localStorage.setItem('aluno_demo_hist', JSON.stringify(S.historico.slice(0, 60)));
-      return true;
+  // ---------------------------------------------------------------
+  // Contas: constância, séries, última sessão
+  // ---------------------------------------------------------------
+  function diasTreinados() { var m = {}; S.historico.forEach(function (h) { m[diaDe(h.concluido_em)] = true; }); return m; }
+  function sequencia() {
+    var m = diasTreinados(), d = new Date(), n = 0;
+    if (!m[isoDia(d)]) d.setDate(d.getDate() - 1);
+    while (m[isoDia(d)]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function treinosNoMes() { var a = new Date(); return S.historico.filter(function (h) { var d = new Date(h.concluido_em); return d.getMonth() === a.getMonth() && d.getFullYear() === a.getFullYear(); }).length; }
+  function fichasOrdenadas() {
+    return S.fichas.slice().sort(function (a, b) { return ORDEM_SEMANA.indexOf(DIAS.indexOf(a.dia_semana)) - ORDEM_SEMANA.indexOf(DIAS.indexOf(b.dia_semana)); });
+  }
+  function fichaDeHoje() {
+    var lista = fichasOrdenadas(), hoje = DIAS[new Date().getDay()];
+    for (var i = 0; i < lista.length; i++) if (lista[i].dia_semana === hoje) return i;
+    return 0;
+  }
+  function seriesHoje(f, ex) {
+    var hoje = hojeISO();
+    return S.series.filter(function (s) { return String(s.ficha_id) === String(f.id) && s.exercicio === ex.nome && diaDe(s.criado_em) === hoje; });
+  }
+  function ultimaSessao(ex) {
+    var hoje = hojeISO(), dia = null, lista = [];
+    for (var i = 0; i < S.series.length; i++) {
+      var s = S.series[i], d = diaDe(s.criado_em);
+      if (s.exercicio !== ex.nome || d === hoje) continue;
+      if (dia === null) dia = d;
+      if (d !== dia) break;
+      lista.push(s);
     }
-    var r = await sb.from('historico').insert({ aluno_id: S.user.id, ficha_id: item.ficha_id, titulo: item.titulo, sensacao: item.sensacao, comentario: item.comentario }).select().single();
-    if (r.error) return false;
-    S.historico.unshift(r.data);
-    return true;
+    if (!lista.length) return null;
+    var melhor = lista.reduce(function (a, b) { return Number(b.carga || 0) > Number(a.carga || 0) ? b : a; });
+    return { dia: dia, s: melhor };
+  }
+  function progressoFicha(f) {
+    var total = 0, feitas = 0;
+    (f.exercicios || []).forEach(function (ex) {
+      var n = nSeries(ex); total += n;
+      var nums = {}; seriesHoje(f, ex).forEach(function (s) { nums[s.serie] = true; });
+      feitas += Math.min(n, Object.keys(nums).length);
+    });
+    return { total: total, feitas: feitas, pct: total ? Math.round(feitas / total * 100) : 0 };
+  }
+  function ultimoPeso() {
+    var l = [];
+    S.medidas.forEach(function (m) { if (m.peso != null) l.push({ d: String(m.data).slice(0, 10), p: Number(m.peso) }); });
+    S.checkins.forEach(function (c) { if (c.peso != null) l.push({ d: diaDe(c.criado_em), p: Number(c.peso) }); });
+    l.sort(function (a, b) { return a.d < b.d ? 1 : -1; });
+    return l;
+  }
+
+  // ---------------------------------------------------------------
+  // Peças visuais no modelo EvoTrainer
+  // ---------------------------------------------------------------
+  function intro(eyebrow, titulo, desc, extra) {
+    return '<div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-5">' +
+      '<div><p class="eyebrow">' + esc(eyebrow) + '</p><h1 class="display text-3xl sm:text-4xl font-black mt-2 leading-tight">' + esc(titulo) + '</h1>' +
+      (desc ? '<p class="muted mt-2 text-sm sm:text-base max-w-xl">' + esc(desc) + '</p>' : '') + '</div>' +
+      (extra || '') + '</div>';
+  }
+  function marcaAcesso(sub) {
+    return '<div class="text-center mb-7"><img src="/aluno/icon-192.png" alt="" class="w-16 h-16 rounded-2xl mx-auto mb-4">' +
+      '<p class="eyebrow">Felipe Personal</p><h1 class="display text-3xl font-black mt-2">Área do aluno</h1>' +
+      '<p class="muted text-sm mt-2">' + esc(sub) + '</p></div>';
+  }
+  function telaAcesso(sub, miolo) {
+    return '<div class="min-h-screen flex flex-col justify-center px-5 py-10 safe-top safe-bottom fade"><div class="w-full max-w-sm mx-auto">' +
+      marcaAcesso(sub) + '<div class="panel p-6">' + miolo + '</div>' +
+      '<a href="' + linkWhats('Oi Felipe! Preciso de ajuda para entrar na área do aluno.') + '" class="block mt-6 text-center text-xs text-zinc-500">Precisa de ajuda? Fale com o Felipe no WhatsApp</a></div></div>';
   }
 
   // ---------------------------------------------------------------
   // Telas de acesso
   // ---------------------------------------------------------------
-  function topoMarca(sub) {
-    return '<div class="flex flex-col items-center text-center mb-8">' +
-      '<img src="/aluno/icon-192.png" alt="" class="w-16 h-16 rounded-2xl mb-4">' +
-      '<h1 class="text-2xl font-black">Área do Aluno</h1>' +
-      '<p class="text-zinc-400 text-sm mt-1">' + esc(sub) + '</p></div>';
-  }
-
   function telaLogin() {
-    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 safe-top safe-bottom fade">' +
-      topoMarca('Consultoria Online · ' + (CFG.nomePersonal || 'Felipe Ferreira')) +
-      (DEMO ? '<div class="card rounded-2xl p-4 mb-4 text-sm text-zinc-300">Esta é a <b class="text-orange-400">versão de teste</b>. Toque em entrar para ver um treino de exemplo.</div>' : '') +
+    $app.innerHTML = telaAcesso('Consultoria online · ' + NOME_PERSONAL,
+      (DEMO ? '<div class="notice n-info mb-4">Versão de teste: toque em Entrar para ver um treino de exemplo.</div>' : '') +
       '<form id="fLogin" class="flex flex-col gap-3">' +
-        '<input id="lEmail" type="email" autocomplete="email" class="inp" placeholder="Seu e-mail" ' + (DEMO ? '' : 'required') + '>' +
-        '<input id="lSenha" type="password" autocomplete="current-password" class="inp" placeholder="Senha" ' + (DEMO ? '' : 'required') + '>' +
-        '<button class="btn mt-2" id="bLogin">Entrar</button>' +
-      '</form>' +
-      '<div class="flex justify-between mt-5 text-sm font-bold">' +
-        '<button data-ir="cadastro" class="text-orange-400">Primeiro acesso</button>' +
-        '<button data-ir="esqueci" class="text-zinc-400">Esqueci a senha</button>' +
-      '</div>' +
-      '<a href="' + linkWhats('Oi Felipe! Preciso de ajuda para entrar na área do aluno.') + '" class="mt-10 text-center text-xs text-zinc-500">Precisa de ajuda? Fale com o Felipe no WhatsApp</a>' +
-    '</div>';
-    ligarNavegacaoAcesso();
+        '<input id="lEmail" type="email" autocomplete="email" class="field" placeholder="Seu e-mail" ' + (DEMO ? '' : 'required') + '>' +
+        '<input id="lSenha" type="password" autocomplete="current-password" class="field" placeholder="Senha" ' + (DEMO ? '' : 'required') + '>' +
+        '<button class="b b-p w-full mt-1" id="bLogin">Entrar</button></form>' +
+      '<div class="flex justify-between mt-5 text-sm font-bold"><button data-ir="cadastro" class="text-orange-400">Primeiro acesso</button><button data-ir="esqueci" class="text-zinc-400">Esqueci a senha</button></div>');
+    ligarAcesso();
     document.getElementById('fLogin').onsubmit = async function (e) {
       e.preventDefault();
       if (DEMO) { S.user = { id: 'demo', email: 'demo' }; return entrar(); }
@@ -223,50 +276,36 @@
       S.user = r.data.user; entrar();
     };
   }
-
   function telaCadastro() {
-    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 safe-top safe-bottom fade">' +
-      topoMarca('Crie sua senha para acessar seus treinos') +
+    $app.innerHTML = telaAcesso('Crie sua senha para acessar seus treinos',
       '<form id="fCad" class="flex flex-col gap-3">' +
-        '<input id="cNome" class="inp" placeholder="Nome completo" required autocomplete="name">' +
-        '<input id="cWhats" type="tel" class="inp" placeholder="WhatsApp com DDD" autocomplete="tel">' +
-        '<input id="cEmail" type="email" class="inp" placeholder="E-mail" required autocomplete="email">' +
-        '<input id="cSenha" type="password" class="inp" placeholder="Crie uma senha (mín. 6)" minlength="6" required autocomplete="new-password">' +
-        '<button class="btn mt-2" id="bCad">Criar acesso</button>' +
-      '</form>' +
-      '<button data-ir="login" class="mt-5 text-sm font-bold text-zinc-400">Já tenho acesso</button>' +
-    '</div>';
-    ligarNavegacaoAcesso();
+        '<input id="cNome" class="field" placeholder="Nome completo" required autocomplete="name">' +
+        '<input id="cWhats" type="tel" class="field" placeholder="WhatsApp com DDD" autocomplete="tel">' +
+        '<input id="cEmail" type="email" class="field" placeholder="E-mail" required autocomplete="email">' +
+        '<input id="cSenha" type="password" class="field" placeholder="Crie uma senha (mín. 6)" minlength="6" required autocomplete="new-password">' +
+        '<button class="b b-p w-full mt-1" id="bCad">Criar acesso</button></form>' +
+      '<button data-ir="login" class="mt-5 w-full text-sm font-bold text-zinc-400">Já tenho acesso</button>');
+    ligarAcesso();
     document.getElementById('fCad').onsubmit = async function (e) {
       e.preventDefault();
-      if (DEMO) { toast('Na versão de teste não cria conta.'); return; }
+      if (DEMO) return toast('Na versão de teste não cria conta.');
       var b = document.getElementById('bCad'); b.disabled = true;
-      var nome = document.getElementById('cNome').value.trim();
       var r = await sb.auth.signUp({
-        email: document.getElementById('cEmail').value.trim(),
-        password: document.getElementById('cSenha').value,
-        options: { data: { nome: nome, whatsapp: document.getElementById('cWhats').value.trim() }, emailRedirectTo: location.origin + '/aluno/' }
+        email: document.getElementById('cEmail').value.trim(), password: document.getElementById('cSenha').value,
+        options: { data: { nome: document.getElementById('cNome').value.trim(), whatsapp: document.getElementById('cWhats').value.trim() }, emailRedirectTo: location.origin + '/aluno/' }
       });
       b.disabled = false;
       if (r.error) return toast(/registered|exists/i.test(r.error.message) ? 'Esse e-mail já tem acesso. Use "Entrar".' : 'Não deu certo: ' + r.error.message);
       if (r.data.session) { S.user = r.data.user; return entrar(); }
-      $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 text-center fade">' + topoMarca('Quase lá!') +
-        '<p class="text-zinc-300">Mandamos um link para o seu e-mail. Abra o link para confirmar e depois entre com sua senha.</p>' +
-        '<button data-ir="login" class="btn mt-8">Ir para o login</button></div>';
-      ligarNavegacaoAcesso();
+      $app.innerHTML = telaAcesso('Quase lá!', '<p class="text-zinc-300 text-sm">Mandamos um link para o seu e-mail. Abra o link para confirmar e depois entre com sua senha.</p><button data-ir="login" class="b b-p w-full mt-5">Ir para o login</button>');
+      ligarAcesso();
     };
   }
-
   function telaEsqueci() {
-    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 safe-top safe-bottom fade">' +
-      topoMarca('Vamos criar uma senha nova') +
-      '<form id="fEsq" class="flex flex-col gap-3">' +
-        '<input id="eEmail" type="email" class="inp" placeholder="Seu e-mail" required>' +
-        '<button class="btn mt-2">Enviar link</button>' +
-      '</form>' +
-      '<button data-ir="login" class="mt-5 text-sm font-bold text-zinc-400">Voltar</button>' +
-    '</div>';
-    ligarNavegacaoAcesso();
+    $app.innerHTML = telaAcesso('Vamos criar uma senha nova',
+      '<form id="fEsq" class="flex flex-col gap-3"><input id="eEmail" type="email" class="field" placeholder="Seu e-mail" required><button class="b b-p w-full">Enviar link</button></form>' +
+      '<button data-ir="login" class="mt-5 w-full text-sm font-bold text-zinc-400">Voltar</button>');
+    ligarAcesso();
     document.getElementById('fEsq').onsubmit = async function (e) {
       e.preventDefault();
       if (DEMO) return toast('Na versão de teste não envia e-mail.');
@@ -275,14 +314,9 @@
       S.tela = 'login'; render();
     };
   }
-
   function telaNovaSenha() {
-    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 safe-top safe-bottom fade">' +
-      topoMarca('Escolha sua nova senha') +
-      '<form id="fNova" class="flex flex-col gap-3">' +
-        '<input id="nSenha" type="password" minlength="6" class="inp" placeholder="Nova senha (mín. 6)" required autocomplete="new-password">' +
-        '<button class="btn mt-2">Salvar senha</button>' +
-      '</form></div>';
+    $app.innerHTML = telaAcesso('Escolha sua nova senha',
+      '<form id="fNova" class="flex flex-col gap-3"><input id="nSenha" type="password" minlength="6" class="field" placeholder="Nova senha (mín. 6)" required autocomplete="new-password"><button class="b b-p w-full">Salvar senha</button></form>');
     document.getElementById('fNova').onsubmit = async function (e) {
       e.preventDefault();
       var r = await sb.auth.updateUser({ password: document.getElementById('nSenha').value });
@@ -290,305 +324,480 @@
       toast('Senha alterada!'); S.user = r.data.user; entrar();
     };
   }
-
-  function telaBloqueado() {
-    var nome = S.aluno && S.aluno.nome ? S.aluno.nome : '';
-    $app.innerHTML = '<div class="min-h-screen flex flex-col justify-center px-6 text-center safe-top safe-bottom fade">' +
-      topoMarca('Olá' + (nome ? ', ' + primeiroNome(nome) : '') + '!') +
-      '<div class="card rounded-3xl p-6 text-zinc-300">Sua conta foi criada. Assim que o Felipe liberar seu acesso, seus treinos aparecem aqui.</div>' +
-      '<a class="btn mt-6 block" href="' + linkWhats('Oi Felipe! Criei meu acesso na área do aluno com o e-mail ' + (S.user && S.user.email || '') + '. Pode liberar?') + '">Avisar o Felipe no WhatsApp</a>' +
-      '<button id="bAtualizar" class="btn-ghost mt-3">Já fui liberado, atualizar</button>' +
-      '<button id="bSair" class="mt-6 text-sm text-zinc-500 font-bold">Sair</button>' +
-    '</div>';
-    document.getElementById('bAtualizar').onclick = entrar;
-    document.getElementById('bSair').onclick = sair;
-  }
-
-  function ligarNavegacaoAcesso() {
-    Array.prototype.forEach.call(document.querySelectorAll('[data-ir]'), function (el) {
-      el.onclick = function () { S.tela = el.getAttribute('data-ir'); render(); };
-    });
-  }
+  function ligarAcesso() { todos($app, '[data-ir]', function (el) { el.onclick = function () { S.tela = el.getAttribute('data-ir'); render(); }; }); }
 
   async function entrar() {
     S.tela = 'carregando'; render();
     try { await carregarDados(); } catch (e) { toast('Sem conexão. Tente de novo.'); }
-    S.tela = S.aluno && S.aluno.ativo ? 'app' : 'bloqueado';
+    S.tela = 'app';
+    S.aba = S.anam ? 'painel' : 'anamnese';
+    S.split = null;
     render();
   }
-
   async function sair() {
     if (sb) await sb.auth.signOut();
-    S.user = null; S.aluno = null; S.treino = null; salvarTreinoLocal();
-    S.tela = 'login'; render();
+    S.user = null; S.aluno = null; S.anam = null; S.tela = 'login'; render();
   }
 
   // ---------------------------------------------------------------
-  // App do aluno
+  // Moldura do app
   // ---------------------------------------------------------------
-  function fichasDoDia(idx) { return S.fichas.filter(function (f) { return f.dia_semana === DIAS[idx]; }); }
-  function fichaPorId(id) { return S.fichas.find(function (f) { return String(f.id) === String(id); }); }
-  function treinosNoMes() {
-    var agora = new Date();
-    return S.historico.filter(function (h) { var d = new Date(h.concluido_em); return d.getMonth() === agora.getMonth() && d.getFullYear() === agora.getFullYear(); }).length;
-  }
-  function treinosNaSemana() {
-    var ini = new Date(); ini.setHours(0, 0, 0, 0);
-    var dow = ini.getDay(); ini.setDate(ini.getDate() - (dow === 0 ? 6 : dow - 1));
-    return S.historico.filter(function (h) { return new Date(h.concluido_em) >= ini; }).length;
-  }
-  function feitoHoje(f) {
-    var hoje = new Date().toDateString();
-    return S.historico.some(function (h) { return String(h.ficha_id) === String(f.id) && new Date(h.concluido_em).toDateString() === hoje; });
-  }
-  function metaSemanal() { return S.fichas.length ? new Set(S.fichas.map(function (f) { return f.dia_semana; })).size : 0; }
-
   function cabecalho() {
-    var a = S.aluno || {};
-    return '<header class="safe-top px-5 pb-4 flex items-center justify-between sticky top-0 bg-zinc-950/90 backdrop-blur z-20 border-b border-white/5">' +
-      '<div class="flex items-center gap-3">' +
-        '<div class="w-11 h-11 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-400 font-black flex items-center justify-center text-lg">' + esc(primeiroNome(a.nome).charAt(0).toUpperCase()) + '</div>' +
-        '<div><p class="font-extrabold leading-tight">Olá, ' + esc(primeiroNome(a.nome)) + '</p>' +
-        '<p class="text-[10px] text-zinc-500 uppercase font-black tracking-widest">Bora treinar? 💪</p></div>' +
-      '</div>' +
-      '<a href="' + linkWhats('Oi Felipe! ') + '" class="bg-green-500/15 text-green-400 border border-green-500/20 rounded-xl px-3 py-2 text-xs font-extrabold">WhatsApp</a>' +
-    '</header>';
+    return '<header class="safe-top sticky top-0 z-30 bg-[#090D14]/85 backdrop-blur border-b border-zinc-800/80">' +
+      '<div class="max-w-3xl mx-auto px-4 pb-3 flex items-center justify-between gap-3">' +
+        '<div class="flex items-center gap-3 min-w-0"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
+        '<div class="min-w-0"><p class="display font-black leading-tight truncate">Felipe Personal</p><p class="text-[11px] text-zinc-500 font-bold uppercase tracking-widest">Meu painel</p></div></div>' +
+        '<div class="flex items-center gap-2"><a href="' + linkWhats('Oi Felipe! ') + '" class="b b-sm b-d" target="_blank" rel="noopener">WhatsApp</a>' +
+        '<button id="bSairTopo" class="b b-sm b-x">Sair</button></div>' +
+      '</div></header>';
   }
-
   function navInferior() {
-    var itens = [['inicio', 'Início', '🏠'], ['fichas', 'Fichas', '🏋️'], ['perfil', 'Perfil', '👤']];
-    return '<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-zinc-950/95 backdrop-blur border-t border-white/5 flex justify-around pt-3 safe-bottom z-30">' +
+    var itens = [['painel', 'Painel', '🏠'], ['treino', 'Treino', '🏋️'], ['checkin', 'Check-in', '📝'], ['perfil', 'Perfil', '👤']];
+    return '<nav class="fixed bottom-0 inset-x-0 z-30 bg-[#090D14]/95 backdrop-blur border-t border-zinc-800 safe-bottom">' +
+      '<div class="max-w-3xl mx-auto flex justify-around pt-2">' +
       itens.map(function (i) {
-        var at = S.aba === i[0];
-        return '<button data-aba="' + i[0] + '" class="flex flex-col items-center gap-1 px-6 ' + (at ? 'text-orange-400' : 'text-zinc-500') + '">' +
-          '<span class="text-xl ' + (at ? '' : 'grayscale opacity-70') + '">' + i[2] + '</span>' +
-          '<span class="text-[10px] font-black uppercase tracking-widest">' + i[1] + '</span></button>';
-      }).join('') + '</nav>';
+        var at = S.aba === i[0] || (S.aba === 'anamnese' && i[0] === 'painel');
+        return '<button data-aba="' + i[0] + '" class="flex flex-col items-center gap-0.5 px-4 py-1 ' + (at ? 'text-orange-400' : 'text-zinc-500') + '">' +
+          '<span class="text-xl ' + (at ? '' : 'grayscale opacity-70') + '">' + i[2] + '</span><span class="text-[10px] font-extrabold uppercase tracking-widest">' + i[1] + '</span></button>';
+      }).join('') + '</div></nav>';
   }
 
-  function cardFicha(f, destaque) {
-    var feito = feitoHoje(f);
-    return '<div class="' + (destaque ? 'bg-gradient-to-br from-orange-500 to-orange-700 p-[2px]' : 'border border-white/10') + ' rounded-3xl">' +
-      '<div class="bg-zinc-900 rounded-[1.4rem] p-6">' +
-        '<span class="text-[10px] font-black uppercase tracking-widest text-orange-400 bg-orange-500/10 px-2.5 py-1 rounded-lg">' + esc(f.dia_semana) + '</span>' +
-        '<h3 class="text-2xl font-black mt-3 leading-tight">' + esc(f.titulo) + '</h3>' +
-        '<p class="text-xs text-zinc-500 font-bold mt-1">' + (f.exercicios || []).length + ' exercícios' + (feito ? ' · <span class="text-green-400">feito hoje ✓</span>' : '') + '</p>' +
-        (f.observacao ? '<p class="text-sm text-zinc-300 mt-3">' + esc(f.observacao) + '</p>' : '') +
-        '<button data-iniciar="' + esc(f.id) + '" class="btn mt-5">▶ ' + (feito ? 'Treinar de novo' : 'Iniciar treino') + '</button>' +
-      '</div></div>';
-  }
-
-  function abaInicio() {
-    var meta = metaSemanal();
-    var semana = treinosNaSemana();
-    var html = '<div class="px-5 pt-5 pb-32 flex flex-col gap-6 fade">';
-    if (S.treino && fichaPorId(S.treino.fichaId)) {
-      html += '<button data-continuar class="card rounded-2xl p-4 text-left border-orange-500/40"><p class="text-[10px] font-black uppercase tracking-widest text-orange-400">Treino em andamento</p>' +
-        '<p class="font-extrabold mt-1">' + esc(fichaPorId(S.treino.fichaId).titulo) + ' · toque para continuar</p></button>';
-    }
-    html += '<div class="grid grid-cols-2 gap-3">' +
-      '<div class="card rounded-2xl p-4"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Esta semana</p><p class="text-3xl font-black mt-1">' + semana + (meta ? '<span class="text-base text-zinc-500">/' + meta + '</span>' : '') + '</p></div>' +
-      '<div class="card rounded-2xl p-4"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500">No mês</p><p class="text-3xl font-black mt-1">' + treinosNoMes() + ' <span class="text-base text-zinc-500">treinos</span></p></div>' +
-    '</div>';
-    html += '<div><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3">Sua semana</p><div class="flex justify-between">';
-    ORDEM_SEMANA.forEach(function (i) {
-      var tem = fichasDoDia(i).length > 0, at = S.dia === i, hoje = hojeIdx() === i;
-      html += '<button data-dia="' + i + '" class="flex flex-col items-center gap-1">' +
-        '<span class="w-10 h-10 rounded-full flex items-center justify-center font-black text-sm ' +
-        (at ? 'bg-orange-500 text-zinc-950 scale-110' : tem ? 'bg-zinc-800 text-orange-400 border border-orange-500/40' : 'bg-zinc-900 text-zinc-600') + '">' + DIAS_CURTOS[i] + '</span>' +
-        '<span class="text-[9px] font-black ' + (hoje ? 'text-orange-400' : 'text-transparent') + '">HOJE</span></button>';
-    });
-    html += '</div></div>';
-    var doDia = fichasDoDia(S.dia);
-    if (!doDia.length) {
-      html += '<div class="card rounded-3xl p-10 text-center"><p class="text-4xl mb-3">🧘</p><p class="font-bold text-zinc-400">' +
-        (S.fichas.length ? 'Sem treino para ' + DIAS[S.dia].toLowerCase() + '. Dia de descanso!' : 'Seu treino está sendo montado. Ele aparece aqui assim que estiver pronto.') + '</p></div>';
-    } else {
-      html += doDia.map(function (f) { return cardFicha(f, S.dia === hojeIdx()); }).join('');
-    }
-    return html + '</div>';
-  }
-
-  function abaFichas() {
-    var html = '<div class="px-5 pt-5 pb-32 flex flex-col gap-4 fade"><h2 class="text-2xl font-black">Suas fichas</h2>';
-    if (!S.fichas.length) html += '<div class="card rounded-3xl p-8 text-center text-zinc-400 font-bold">Nenhuma ficha ainda.</div>';
-    var ordenadas = S.fichas.slice().sort(function (a, b) { return ORDEM_SEMANA.indexOf(DIAS.indexOf(a.dia_semana)) - ORDEM_SEMANA.indexOf(DIAS.indexOf(b.dia_semana)); });
-    ordenadas.forEach(function (f) {
-      html += '<button data-iniciar="' + esc(f.id) + '" class="card rounded-2xl p-5 flex items-center justify-between text-left">' +
-        '<div><span class="text-[10px] font-black uppercase tracking-widest text-orange-400">' + esc(f.dia_semana) + '</span>' +
-        '<p class="text-lg font-black leading-tight mt-1">' + esc(f.titulo) + '</p>' +
-        '<p class="text-xs text-zinc-500 font-bold">' + (f.exercicios || []).length + ' exercícios</p></div>' +
-        '<span class="w-12 h-12 rounded-2xl bg-orange-500 text-zinc-950 flex items-center justify-center font-black">▶</span></button>';
-    });
-    return html + '</div>';
-  }
-
-  function abaPerfil() {
+  // ---------------------------------------------------------------
+  // Painel (dashboard do aluno)
+  // ---------------------------------------------------------------
+  function abaPainel() {
     var a = S.aluno || {};
-    var emojis = ['', '😫', '😕', '🙂', '😀', '🔥'];
-    var html = '<div class="px-5 pt-5 pb-32 flex flex-col gap-5 fade"><h2 class="text-2xl font-black">Seu perfil</h2>' +
-      '<form id="fPerfil" class="card rounded-3xl p-5 flex flex-col gap-3">' +
-        '<label class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Nome</label><input id="pNome" class="inp" value="' + esc(a.nome) + '">' +
-        '<label class="text-[10px] font-black uppercase tracking-widest text-zinc-500">WhatsApp</label><input id="pWhats" type="tel" class="inp" value="' + esc(a.whatsapp || '') + '">' +
-        '<label class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Seu objetivo</label><input id="pObj" class="inp" placeholder="Ex.: perder 5 kg" value="' + esc(a.objetivo || '') + '">' +
-        '<p class="text-xs text-zinc-500">' + esc(a.email || '') + '</p>' +
-        '<button class="btn">Salvar</button></form>';
-    var med = S.medidas.filter(function (m) { return m.peso != null; });
-    html += '<div class="card rounded-3xl p-5"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3">Sua evolução</p>';
-    if (med.length) {
-      var dif = Number(med[0].peso) - Number(med[med.length - 1].peso);
-      html += '<div class="flex items-end gap-3 mb-3"><p class="text-4xl font-black">' + Number(med[0].peso).toLocaleString('pt-BR') + '<span class="text-base text-zinc-500"> kg</span></p>' +
-        (med.length > 1 ? '<p class="text-sm font-extrabold mb-1 ' + (dif < 0 ? 'text-green-400' : dif > 0 ? 'text-orange-400' : 'text-zinc-400') + '">' + (dif > 0 ? '+' : '') + dif.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kg desde ' + dataBR(med[med.length - 1].data + 'T12:00:00') + '</p>' : '') + '</div>';
-    } else html += '<p class="text-sm text-zinc-500 mb-3">Registre seu peso uma vez por semana, de manhã, para acompanhar.</p>';
-    html += '<form id="fMed" class="flex gap-2"><input id="mPeso" inputmode="decimal" class="inp" placeholder="Peso (kg)"><input id="mCint" inputmode="decimal" class="inp" placeholder="Cintura (cm)"><button class="btn !px-4 shrink-0">OK</button></form>';
-    S.medidas.slice(0, 5).forEach(function (m) {
-      html += '<div class="flex justify-between py-2 border-b border-white/5 last:border-0 text-sm"><span class="text-zinc-400">' + dataBR(String(m.data).slice(0, 10) + 'T12:00:00') + '</span><span class="font-bold">' +
-        (m.peso != null ? Number(m.peso).toLocaleString('pt-BR') + ' kg' : '') + (m.cintura != null ? ' · cintura ' + Number(m.cintura).toLocaleString('pt-BR') + ' cm' : '') + '</span></div>';
-    });
-    html += '</div>';
-    html += '<div class="card rounded-3xl p-5"><p class="text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-3">Últimos treinos</p>';
+    var lista = fichasOrdenadas();
+    var html = intro('Área do aluno', 'Olá, ' + primeiroNome(a.nome), 'Seu treino, sua constância e o contato direto com o ' + primeiroNome(NOME_PERSONAL) + '.',
+      lista.length ? '<button data-aba="treino" class="b b-p">Abrir meus treinos</button>' : '');
+
+    if (!a.ativo) html += '<div class="notice n-info mb-4">Seu cadastro foi recebido e aguarda a liberação do ' + esc(primeiroNome(NOME_PERSONAL)) + '. Enquanto isso, preencha sua anamnese para ele montar seu treino. ' +
+      '<a class="font-extrabold underline" target="_blank" rel="noopener" href="' + linkWhats('Oi Felipe! Criei meu acesso na área do aluno com o e-mail ' + (S.user && S.user.email || '') + '. Pode liberar?') + '">Avisar no WhatsApp</a></div>';
+
+    if (!S.anam) {
+      html += '<div class="panel p-5 mb-4 border-red-500/40"><p class="eyebrow !text-red-300">Obrigatória</p><p class="display text-xl font-black mt-1">Anamnese pendente</p>' +
+        '<p class="muted text-sm mt-1">Suas respostas de saúde e rotina são a base do seu treino. Leva uns 3 minutos.</p>' +
+        '<button data-aba="anamnese" class="b b-p mt-4">Preencher anamnese agora →</button></div>';
+    } else {
+      html += '<div class="panel p-4 mb-4 flex items-center justify-between gap-3"><div><p class="font-extrabold text-sm">Anamnese enviada</p><p class="text-xs text-zinc-500">Atualizada em ' + dataLonga(S.anam.atualizado_em) + '</p></div>' +
+        '<button data-aba="anamnese" class="b b-sm b-g">Atualizar anamnese</button></div>';
+    }
+
+    var ultChk = S.checkins[0];
+    html += '<div class="grid sm:grid-cols-3 gap-3 mb-4">' +
+      '<div class="panel p-5"><p class="lbl">Status do acesso</p><div class="mt-3">' + (a.ativo ? '<span class="badge bd-ok">Liberado</span>' : '<span class="badge bd-pend">Pendente</span>') + '</div>' +
+        '<p class="text-xs text-zinc-500 mt-3 break-all">' + esc(a.email || (S.user && S.user.email) || '') + '</p></div>' +
+      '<div class="panel p-5"><p class="lbl">Treino personalizado</p><p class="display text-2xl font-black mt-2">' + lista.length + ' <span class="text-sm text-zinc-500 font-bold">divis' + (lista.length === 1 ? 'ão' : 'ões') + '</span></p>' +
+        '<button data-aba="treino" class="text-orange-400 text-sm font-extrabold mt-2">Ver treino →</button></div>' +
+      '<div class="panel p-5"><p class="lbl">Check-in periódico</p><p class="text-sm font-bold mt-2">' + (ultChk ? 'Último em ' + dataBR(ultChk.criado_em) : 'Você ainda não fez') + '</p>' +
+        '<button data-aba="checkin" class="text-orange-400 text-sm font-extrabold mt-2">Fazer check-in →</button></div>' +
+    '</div>';
+
+    if (lista.length) {
+      var idx = fichaDeHoje(), f = lista[idx];
+      var sessoes = S.historico.filter(function (h) { return String(h.ficha_id) === String(f.id); }).length;
+      var pr = progressoFicha(f);
+      html += '<div class="panel overflow-hidden mb-4"><div class="grid-texture p-5 sm:p-6">' +
+        '<div class="flex flex-wrap items-center gap-2"><p class="eyebrow">Treino liberado</p><span class="badge bd-acc">Divisão ' + letra(idx) + ' · ' + esc(f.dia_semana) + '</span></div>' +
+        '<p class="display text-2xl font-black mt-2">' + esc(f.titulo) + '</p>' +
+        (f.foco ? '<p class="muted text-sm mt-1">Foco: ' + esc(f.foco) + '</p>' : '') +
+        '<div class="flex flex-wrap gap-2 mt-3"><span class="badge bd-off">' + (f.exercicios || []).length + ' exercícios</span><span class="badge bd-off">' + sessoes + ' sess' + (sessoes === 1 ? 'ão' : 'ões') + ' feitas</span>' +
+        (pr.feitas ? '<span class="badge bd-ok">Hoje: ' + pr.pct + '%</span>' : '') + '</div>' +
+        '<div class="flex flex-wrap gap-2 mt-5"><button data-abrir-split="' + idx + '" class="b b-p">Abrir treino de hoje</button><button id="bPdf" class="b b-d">PDF oficial</button></div>' +
+      '</div></div>';
+    } else if (a.ativo) {
+      html += '<div class="notice n-info mb-4">Seu treino está sendo montado. Ele aparece aqui assim que o ' + esc(primeiroNome(NOME_PERSONAL)) + ' liberar.</div>';
+    }
+
+    // Constância semanal
+    var dias = diasTreinados(), hoje = new Date();
+    html += '<div class="grid lg:grid-cols-2 gap-3 mb-4"><div class="panel p-5"><p class="eyebrow">Constância semanal</p><p class="display text-lg font-black mt-1">Últimos 7 dias</p><div class="grid grid-cols-7 gap-2 mt-4">';
+    for (var k = 6; k >= 0; k--) {
+      var d = new Date(hoje); d.setDate(hoje.getDate() - k);
+      var feito = dias[isoDia(d)];
+      html += '<div class="flex flex-col items-center gap-1"><span class="text-[10px] font-black text-zinc-500">' + DIAS_CURTOS[d.getDay()] + '</span>' +
+        '<span class="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black ' + (feito ? 'bg-orange-500 text-zinc-950' : 'bg-zinc-900 border border-zinc-800 text-zinc-500') + (k === 0 ? ' ring-2 ring-orange-400/40' : '') + '">' + d.getDate() + '</span></div>';
+    }
+    html += '</div><p class="lbl mt-5 mb-2">Últimas sessões</p>';
     if (!S.historico.length) html += '<p class="text-sm text-zinc-500">Quando você concluir um treino, ele aparece aqui.</p>';
-    S.historico.slice(0, 10).forEach(function (h) {
-      html += '<div class="flex justify-between items-center py-2 border-b border-white/5 last:border-0"><span class="font-bold text-sm">' + esc(h.titulo) + '</span>' +
-        '<span class="text-xs text-zinc-500">' + (h.sensacao ? emojis[h.sensacao] + ' ' : '') + dataBR(h.concluido_em) + '</span></div>';
+    S.historico.slice(0, 5).forEach(function (h) {
+      html += '<div class="flex justify-between items-center py-2 border-b border-zinc-800 last:border-0 text-sm"><span class="font-bold">' + esc(h.titulo) + '</span><span class="text-xs text-zinc-500">' + (h.sensacao ? EMO[h.sensacao] + ' ' : '') + dataBR(h.concluido_em) + '</span></div>';
     });
     html += '</div>';
-    html += '<button id="bInstalar" class="btn-ghost">📲 Colocar na tela do celular</button>';
-    html += '<button id="bSair" class="text-sm text-zinc-500 font-bold py-3">Sair da conta</button></div>';
+
+    // Gamificação
+    var seq = sequencia();
+    html += '<div class="panel p-5"><p class="eyebrow">Gamificação</p><p class="display text-lg font-black mt-1">Seu ritmo</p><div class="grid grid-cols-3 gap-2 mt-4">' +
+      '<div class="panel-in p-3"><p class="lbl">Sequência</p><p class="display text-3xl font-black mt-1">' + seq + '</p><p class="text-xs text-zinc-500">dia' + (seq === 1 ? '' : 's') + (seq >= 3 ? ' 🔥' : '') + '</p></div>' +
+      '<div class="panel-in p-3"><p class="lbl">No mês</p><p class="display text-3xl font-black mt-1">' + treinosNoMes() + '</p><p class="text-xs text-zinc-500">treinos</p></div>' +
+      '<div class="panel-in p-3"><p class="lbl">Total</p><p class="display text-3xl font-black mt-1">' + S.historico.length + '</p><p class="text-xs text-zinc-500">concluídos</p></div></div>';
+    var pesos = ultimoPeso();
+    if (pesos.length) {
+      var dif = pesos[0].p - pesos[pesos.length - 1].p;
+      html += '<div class="panel-in p-3 mt-2 flex justify-between items-center"><div><p class="lbl">Peso atual</p><p class="font-black text-lg">' + fmt(pesos[0].p) + ' kg</p></div>' +
+        (pesos.length > 1 ? '<p class="text-sm font-extrabold ' + (dif < 0 ? 'text-emerald-400' : dif > 0 ? 'text-orange-400' : 'text-zinc-400') + '">' + (dif > 0 ? '+' : '') + fmt(dif) + ' kg desde ' + dataBR(pesos[pesos.length - 1].d + 'T12:00:00') + '</p>' : '') + '</div>';
+    }
+    html += '</div></div>';
     return html;
   }
 
-  function telaTreino() {
-    var f = fichaPorId(S.treino.fichaId);
-    if (!f) { S.treino = null; salvarTreinoLocal(); return render(); }
-    var feitos = S.treino.feitos || [];
-    var total = (f.exercicios || []).length;
-    var html = '<div class="pb-40 fade">' +
-      '<header class="safe-top px-5 pb-4 sticky top-0 bg-zinc-950/95 backdrop-blur z-20 border-b border-white/5">' +
-        '<div class="flex items-center justify-between">' +
-          '<div><p class="text-[10px] font-black uppercase tracking-widest text-orange-400">Treinando agora</p><h2 class="text-lg font-black leading-tight">' + esc(f.titulo) + '</h2></div>' +
-          '<button id="bSairTreino" class="text-[10px] font-black uppercase tracking-widest text-red-400 bg-red-500/10 px-3 py-2 rounded-xl">Sair</button>' +
-        '</div>' +
-        '<div class="h-1.5 bg-zinc-800 rounded-full mt-3 overflow-hidden"><div class="h-full bg-orange-500 transition-all" style="width:' + (total ? Math.round(feitos.length / total * 100) : 0) + '%"></div></div>' +
-        '<p class="text-xs text-zinc-500 font-bold mt-1.5">' + feitos.length + ' de ' + total + ' feitos</p>' +
-      '</header><div class="px-5 pt-4 flex flex-col gap-3">';
-    if (f.observacao) html += '<div class="card rounded-2xl p-4 text-sm text-zinc-300">📝 ' + esc(f.observacao) + '</div>';
-    (f.exercicios || []).forEach(function (ex, i) {
-      var ok = feitos.indexOf(String(ex.id)) >= 0;
-      var linha = [ex.series ? ex.series + ' séries' : '', ex.reps ? ex.reps + ' reps' : '', ex.carga].filter(Boolean).join(' · ');
-      html += '<div class="rounded-3xl p-4 border transition ' + (ok ? 'bg-orange-500/5 border-orange-500/20' : 'bg-zinc-900 border-white/10') + '">' +
-        '<div class="flex items-start gap-3">' +
-          '<button data-check="' + esc(ex.id) + '" class="w-12 h-12 shrink-0 rounded-2xl border-2 flex items-center justify-center font-black text-lg ' + (ok ? 'bg-orange-500 border-orange-400 text-zinc-950' : 'border-zinc-700 text-zinc-500') + '">' + (ok ? '✓' : (i + 1)) + '</button>' +
-          '<div class="flex-1 min-w-0">' +
-            '<p class="font-black leading-tight ' + (ok ? 'line-through text-zinc-500' : '') + '">' + esc(ex.nome) + '</p>' +
-            (linha ? '<p class="text-xs text-zinc-400 font-bold mt-1">' + esc(linha) + '</p>' : '') +
-            (ex.dica ? '<p class="text-xs text-zinc-500 mt-2">💡 ' + esc(ex.dica) + '</p>' : '') +
-            '<div class="flex gap-2 mt-3">' +
-              '<button data-video="' + esc(ex.id) + '" class="text-[11px] font-extrabold bg-red-500/10 text-red-400 border border-red-500/20 rounded-lg px-3 py-1.5">▶ Ver execução</button>' +
-              (segundos(ex.descanso) ? '<button data-descanso="' + segundos(ex.descanso) + '" class="text-[11px] font-extrabold bg-zinc-800 text-zinc-200 rounded-lg px-3 py-1.5">⏱ Descanso ' + esc(ex.descanso) + '</button>' : '') +
-            '</div>' +
-          '</div>' +
-        '</div></div>';
-    });
-    html += '</div></div>' +
-      '<div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md px-5 pt-3 safe-bottom bg-zinc-950/95 backdrop-blur border-t border-white/5 z-30">' +
-        '<div id="timer" class="hidden mb-3 card rounded-2xl p-3 flex items-center justify-between"><span class="font-black text-2xl" id="timerTxt">0:00</span>' +
-        '<button id="timerParar" class="text-xs font-black uppercase text-zinc-400">Parar</button></div>' +
-        '<button id="bConcluir" class="btn">' + (feitos.length >= total ? '🔥 Concluir treino' : 'Concluir treino (' + feitos.length + '/' + total + ')') + '</button>' +
-      '</div>';
-    $app.innerHTML = html;
+  // ---------------------------------------------------------------
+  // Anamnese
+  // ---------------------------------------------------------------
+  function abaAnamnese() {
+    var d = (S.anam && S.anam.dados) || {};
+    function sel(id, opcoes, valor) { return '<select id="' + id + '" class="field"><option value="">Escolha...</option>' + opcoes.map(function (o) { return '<option' + (o === valor ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; }
+    function campo(rot, html) { return '<label class="flex flex-col gap-1.5"><span class="lbl">' + rot + '</span>' + html + '</label>'; }
+    function inp(id, ph, tipo) { return '<input id="' + id + '" class="field" ' + (tipo || '') + ' placeholder="' + esc(ph || '') + '" value="' + esc(d[id] || '') + '">'; }
+    function txt(id, ph) { return '<textarea id="' + id + '" class="field" placeholder="' + esc(ph || '') + '">' + esc(d[id] || '') + '</textarea>'; }
+    var parq = d.parq || [];
+    var html = intro('Anamnese', S.anam ? 'Atualize sua anamnese' : 'Antes do primeiro treino', 'Responda com calma. Só o ' + primeiroNome(NOME_PERSONAL) + ' vê essas respostas.');
+    html += '<form id="fAnam" class="flex flex-col gap-4">' +
+      '<div class="panel p-5 flex flex-col gap-4"><p class="eyebrow">Objetivo e rotina</p>' +
+        '<div class="grid sm:grid-cols-2 gap-3">' +
+          campo('Objetivo principal', sel('objetivo', ['Emagrecimento', 'Ganho de massa muscular', 'Condicionamento físico', 'Saúde e qualidade de vida', 'Performance esportiva', 'Outro'], d.objetivo)) +
+          campo('Em detalhe', inp('objetivo_detalhe', 'Ex.: perder 6 kg até março')) +
+          campo('Idade', inp('idade', 'Anos', 'inputmode="numeric"')) +
+          campo('Altura (cm)', inp('altura', 'Ex.: 172', 'inputmode="numeric"')) +
+          campo('Peso (kg)', inp('peso', 'Ex.: 78,5', 'inputmode="decimal"')) +
+          campo('Dias por semana para treinar', sel('frequencia', ['2', '3', '4', '5', '6'], d.frequencia)) +
+          campo('Tempo por treino', sel('tempo', ['30 min', '45 min', '60 min', '75 min', '90 min ou mais'], d.tempo)) +
+          campo('Onde vai treinar', sel('local', ['Academia completa', 'Academia de condomínio', 'Em casa com equipamentos', 'Em casa sem equipamentos', 'Ao ar livre'], d.local)) +
+          campo('Experiência com musculação', sel('experiencia', ['Iniciante (menos de 6 meses)', 'Intermediário (6 meses a 2 anos)', 'Avançado (mais de 2 anos)'], d.experiencia)) +
+          campo('Sono e rotina', inp('rotina', 'Ex.: durmo 6h, trabalho sentado')) +
+        '</div></div>' +
+      '<div class="panel p-5 flex flex-col gap-4"><p class="eyebrow">Saúde</p>' +
+        campo('Lesões, dores ou limitações', txt('lesoes', 'Ex.: dor no joelho direito ao agachar')) +
+        '<div class="grid sm:grid-cols-2 gap-3">' + campo('Doenças ou condições', txt('doencas', 'Ex.: hipertensão, diabetes, asma')) + campo('Remédios em uso', txt('medicamentos', 'Nome e para que serve')) + '</div>' +
+        campo('Cirurgias', inp('cirurgias', 'Qual e quando')) +
+      '</div>' +
+      '<div class="panel p-5"><p class="eyebrow">PAR-Q</p><p class="muted text-sm mt-1 mb-3">Questionário de prontidão para atividade física.</p><div class="flex flex-col gap-2">' +
+        PARQ.map(function (q, i) {
+          return '<div class="panel-in p-3"><p class="text-sm font-bold">' + (i + 1) + '. ' + esc(q) + '</p><div class="flex gap-4 mt-2 text-sm">' +
+            '<label class="flex items-center gap-2"><input type="radio" name="pq' + i + '" value="nao"' + (parq[i] === 'nao' ? ' checked' : '') + ' required> Não</label>' +
+            '<label class="flex items-center gap-2"><input type="radio" name="pq' + i + '" value="sim"' + (parq[i] === 'sim' ? ' checked' : '') + '> Sim</label></div></div>';
+        }).join('') + '</div></div>' +
+      '<div class="panel p-5">' + campo('Algo mais que o ' + esc(primeiroNome(NOME_PERSONAL)) + ' deve saber?', txt('obs', 'Opcional')) +
+        '<label class="flex items-start gap-2 mt-4 text-sm text-zinc-300"><input id="declaro" type="checkbox" class="mt-1" ' + (d.declaro ? 'checked' : '') + ' required> Confirmo que as respostas são verdadeiras.</label>' +
+        '<button class="b b-p w-full mt-4" id="bAnam">' + (S.anam ? 'Salvar alterações' : 'Enviar anamnese') + '</button>' +
+        (S.anam ? '<button type="button" data-aba="painel" class="b b-g w-full mt-2">Voltar</button>' : '') + '</div>' +
+    '</form>';
+    return html;
+  }
+  function ligarAnamnese() {
+    var f = document.getElementById('fAnam'); if (!f) return;
+    f.onsubmit = async function (e) {
+      e.preventDefault();
+      var d = {};
+      ['objetivo', 'objetivo_detalhe', 'idade', 'altura', 'peso', 'frequencia', 'tempo', 'local', 'experiencia', 'rotina', 'lesoes', 'doencas', 'medicamentos', 'cirurgias', 'obs'].forEach(function (k) { d[k] = document.getElementById(k).value.trim(); });
+      d.parq = PARQ.map(function (_, i) { var r = f.querySelector('input[name="pq' + i + '"]:checked'); return r ? r.value : ''; });
+      d.declaro = document.getElementById('declaro').checked;
+      if (!d.objetivo || !d.frequencia) return toast('Escolha o objetivo e os dias por semana.');
+      var b = document.getElementById('bAnam'); b.disabled = true; b.textContent = 'Salvando...';
+      var ok = await salvarAnamnese(d);
+      b.disabled = false;
+      if (!ok) { b.textContent = 'Tentar de novo'; return; }
+      S.aba = 'painel'; render(); window.scrollTo(0, 0);
+      if (d.parq.indexOf('sim') >= 0) toast('Anamnese salva. Como você marcou "Sim" no PAR-Q, vale passar no médico antes de começar.');
+      else toast('Anamnese salva!');
+    };
+  }
 
-    Array.prototype.forEach.call($app.querySelectorAll('[data-check]'), function (b) {
-      b.onclick = function () {
-        var id = b.getAttribute('data-check'), pos = feitos.indexOf(id);
-        if (pos >= 0) feitos.splice(pos, 1); else { feitos.push(id); if (navigator.vibrate) navigator.vibrate(30); }
-        S.treino.feitos = feitos; salvarTreinoLocal(); var y = window.scrollY; telaTreino(); window.scrollTo(0, y);
+  // ---------------------------------------------------------------
+  // Treino (divisões, séries, cargas)
+  // ---------------------------------------------------------------
+  function abaTreino() {
+    var lista = fichasOrdenadas();
+    if (!lista.length) return intro('Treino', 'Seu treino', '') + '<div class="notice n-info">' + (S.aluno && S.aluno.ativo ? 'Seu treino está sendo montado. Ele aparece aqui assim que estiver pronto.' : 'Seu treino aparece aqui depois que o ' + esc(primeiroNome(NOME_PERSONAL)) + ' liberar seu acesso.') + '</div>';
+    if (S.split === null || S.split >= lista.length) S.split = fichaDeHoje();
+    var i = S.split, f = lista[i], pr = progressoFicha(f);
+    var html = intro('Semana de treino', 'Divisão ' + letra(i), f.titulo, '<button id="bImprimir" class="b b-d">Imprimir / Salvar PDF</button>');
+    html += '<div class="flex gap-2 overflow-x-auto no-scrollbar mb-4">' + lista.map(function (x, k) {
+      return '<button data-split="' + k + '" class="shrink-0 rounded-xl px-4 py-2 border text-left ' + (k === i ? 'bg-orange-500 border-orange-400 text-zinc-950' : 'bg-[#131B2E] border-zinc-800 text-zinc-300') + '">' +
+        '<span class="block text-[10px] font-black uppercase tracking-widest opacity-80">' + letra(k) + ' · ' + esc(x.dia_semana) + '</span><span class="block text-sm font-extrabold">' + esc(x.titulo) + '</span></button>';
+    }).join('') + '</div>';
+
+    html += '<div class="panel overflow-hidden mb-4"><div class="grid-texture p-5">' +
+      '<div class="flex flex-wrap items-center gap-2">' + (f.foco ? '<span class="badge bd-acc">Foco: ' + esc(f.foco) + '</span>' : '') + '<span class="badge bd-off">' + (f.exercicios || []).length + ' exercícios</span><span class="badge bd-off">' + pr.total + ' séries</span></div>' +
+      '<div class="flex items-center gap-3 mt-4"><div class="flex-1 h-2 bg-zinc-800 rounded-full overflow-hidden"><div class="h-full bg-orange-500 transition-all" style="width:' + pr.pct + '%"></div></div><span class="text-sm font-black">' + pr.pct + '%</span></div>' +
+      '<p class="text-xs text-zinc-500 mt-1">' + pr.feitas + ' de ' + pr.total + ' séries registradas hoje</p>' +
+      '<button id="bConcluir" class="b b-p w-full sm:w-auto mt-4">Concluir treino completo</button>' +
+    '</div></div>';
+    if (f.observacao) html += '<div class="notice n-info mb-4">' + esc(f.observacao) + '</div>';
+
+    (f.exercicios || []).forEach(function (ex, k) {
+      var feitas = {}; seriesHoje(f, ex).forEach(function (s) { if (!feitas[s.serie]) feitas[s.serie] = s; });
+      var ult = ultimaSessao(ex);
+      var chips = [];
+      chips.push(nSeries(ex) + ' × ' + (ex.reps || '—'));
+      if (ex.rir) chips.push('RIR ' + ex.rir);
+      if (ex.descanso) chips.push('Descanso ' + ex.descanso);
+      if (ex.cadencia) chips.push('Cadência ' + ex.cadencia);
+      if (ex.carga) chips.push(ex.carga);
+      html += '<div class="panel p-4 sm:p-5 mb-3">' +
+        '<div class="flex items-start gap-3"><span class="display text-2xl font-black text-orange-400 w-9 shrink-0">' + pad(k + 1) + '</span><div class="flex-1 min-w-0">' +
+          '<div class="flex items-start justify-between gap-2"><p class="font-black text-lg leading-tight">' + esc(ex.nome) + '</p>' +
+          '<button data-video="' + k + '" class="b b-sm b-g shrink-0">▶ Vídeo</button></div>' +
+          '<div class="flex flex-wrap gap-1.5 mt-2">' + chips.map(function (c) { return '<span class="badge bd-off !normal-case !tracking-normal">' + esc(c) + '</span>'; }).join('') + '</div>' +
+          (ex.dica ? '<p class="text-sm text-zinc-400 mt-2">' + esc(ex.dica) + '</p>' : '') +
+          '<p class="text-xs mt-2 ' + (ult ? 'text-zinc-300' : 'text-zinc-500') + '">Último treino: ' + (ult ? '<b>' + (ult.s.carga != null ? fmt(ult.s.carga) + ' kg' : 'sem carga') + ' × ' + (ult.s.reps != null ? ult.s.reps : '—') + ' reps</b>' + (ult.s.rpe != null ? ' (RPE ' + fmt(ult.s.rpe) + ')' : '') + ' · ' + dataBR(ult.dia + 'T12:00:00') : 'primeira vez') + '</p>' +
+        '</div></div>' +
+        '<div class="mt-4 overflow-x-auto"><table class="w-full text-sm min-w-[320px]"><thead><tr class="text-left text-[10px] uppercase tracking-widest text-zinc-500"><th class="pb-2 pr-2">Série</th><th class="pb-2 pr-2">Carga (kg)</th><th class="pb-2 pr-2">Reps</th><th class="pb-2 pr-2">RPE</th><th class="pb-2 text-right">Status</th></tr></thead><tbody>';
+      for (var n = 1; n <= nSeries(ex); n++) {
+        var s = feitas[n];
+        if (s) {
+          html += '<tr class="border-t border-zinc-800"><td class="py-2 pr-2 font-black">' + n + '</td><td class="pr-2 font-bold">' + (s.carga != null ? fmt(s.carga) : '—') + '</td><td class="pr-2 font-bold">' + (s.reps != null ? s.reps : '—') + '</td><td class="pr-2 font-bold">' + (s.rpe != null ? fmt(s.rpe) : '—') + '</td>' +
+            '<td class="text-right"><span class="badge bd-ok">Feita</span></td></tr>';
+        } else {
+          var ph = ult && ult.s.carga != null ? fmt(ult.s.carga) : 'kg';
+          html += '<tr class="border-t border-zinc-800" data-linha="' + k + '-' + n + '"><td class="py-2 pr-2 font-black">' + n + '</td>' +
+            '<td class="pr-2"><input data-c="carga" inputmode="decimal" class="field !min-h-[2.4rem] !py-1.5 w-20" placeholder="' + esc(ph) + '"></td>' +
+            '<td class="pr-2"><input data-c="reps" inputmode="numeric" class="field !min-h-[2.4rem] !py-1.5 w-16" placeholder="' + esc(String(ex.reps || '').split(/[^\d]/)[0] || '') + '"></td>' +
+            '<td class="pr-2"><input data-c="rpe" inputmode="decimal" class="field !min-h-[2.4rem] !py-1.5 w-14" placeholder="0-10"></td>' +
+            '<td class="text-right"><button data-salvar="' + k + '-' + n + '" class="b b-sm b-p">Salvar</button></td></tr>';
+        }
+      }
+      html += '</tbody></table></div></div>';
+    });
+
+    html += '<div class="flex justify-between gap-2 mb-4">' +
+      '<button data-split="' + ((i - 1 + lista.length) % lista.length) + '" class="b b-g">← Anterior</button>' +
+      '<button data-split="' + ((i + 1) % lista.length) + '" class="b b-g">Próximo →</button></div>';
+
+    var rec = S.series.slice(0, 6);
+    html += '<div class="grid sm:grid-cols-2 gap-3 mb-4"><div class="panel p-5"><p class="eyebrow">Registros recentes</p>';
+    if (!rec.length) html += '<p class="text-sm text-zinc-500 mt-2">Salve a carga de cada série e acompanhe sua evolução aqui.</p>';
+    rec.forEach(function (s) {
+      html += '<div class="flex justify-between gap-2 py-2 border-b border-zinc-800 last:border-0 text-sm"><span class="font-bold truncate">' + esc(s.exercicio) + ' · S' + s.serie + '</span><span class="text-zinc-400 shrink-0">' + (s.carga != null ? fmt(s.carga) + ' kg' : '—') + ' × ' + (s.reps != null ? s.reps : '—') + '</span></div>';
+    });
+    html += '</div><div class="panel p-5"><p class="eyebrow">RIR na prática</p><p class="text-sm text-zinc-300 mt-2">RIR é quantas repetições ainda sobrariam no fim da série. <b>RIR 2</b>: você pararia com força para mais 2.</p>' +
+      '<p class="text-sm text-zinc-300 mt-2"><b>RPE</b> é o esforço de 0 a 10. RPE 8 é igual a RIR 2; RPE 10 é falha.</p></div></div>';
+    return html;
+  }
+  function ligarTreino() {
+    var lista = fichasOrdenadas(); if (!lista.length) return;
+    var f = lista[S.split];
+    todos($app, '[data-split]', function (b) { b.onclick = function () { S.split = parseInt(b.getAttribute('data-split'), 10); render(); window.scrollTo(0, 0); }; });
+    todos($app, '[data-video]', function (b) { b.onclick = function () { abrirVideo(f.exercicios[parseInt(b.getAttribute('data-video'), 10)]); }; });
+    todos($app, '[data-salvar]', function (b) {
+      b.onclick = async function () {
+        var par = b.getAttribute('data-salvar').split('-'), ex = f.exercicios[+par[0]], n = +par[1];
+        var tr = $app.querySelector('[data-linha="' + par[0] + '-' + par[1] + '"]');
+        var carga = num(tr.querySelector('[data-c="carga"]').value), reps = num(tr.querySelector('[data-c="reps"]').value), rpe = num(tr.querySelector('[data-c="rpe"]').value);
+        if (carga === null && reps === null) return toast('Digite a carga ou as repetições.');
+        if (rpe !== null && (rpe < 0 || rpe > 10)) return toast('RPE vai de 0 a 10.');
+        if (reps !== null) reps = Math.round(reps);
+        b.disabled = true;
+        var ok = await registrarSerie(f, ex, n, carga, reps, rpe);
+        if (!ok) { b.disabled = false; return toast('Não salvou. Verifique a internet.'); }
+        if (navigator.vibrate) navigator.vibrate(30);
+        var y = window.scrollY; render(); window.scrollTo(0, y);
+        var seg = segundos(ex.descanso); if (seg) iniciarTimer(seg);
       };
     });
-    Array.prototype.forEach.call($app.querySelectorAll('[data-video]'), function (b) {
-      b.onclick = function () {
-        var ex = f.exercicios.find(function (e) { return String(e.id) === b.getAttribute('data-video'); });
-        abrirVideo(ex);
-      };
-    });
-    Array.prototype.forEach.call($app.querySelectorAll('[data-descanso]'), function (b) {
-      b.onclick = function () { iniciarTimer(parseInt(b.getAttribute('data-descanso'), 10)); };
-    });
-    document.getElementById('timerParar').onclick = pararTimer;
-    if (timerInt) ticTimer();
-    document.getElementById('bSairTreino').onclick = function () {
-      if (!feitos.length || confirm('Sair do treino? O que você marcou fica salvo para continuar depois.')) { S.treino = S.treino; S.tela = 'app'; S.emTreino = false; render(); }
-    };
-    document.getElementById('bConcluir').onclick = function () {
-      if (feitos.length < total && !confirm('Ainda faltam ' + (total - feitos.length) + ' exercício(s). Concluir mesmo assim?')) return;
+    liga('bConcluir', function () {
+      var pr = progressoFicha(f);
+      if (pr.feitas < pr.total && !confirm('Faltam ' + (pr.total - pr.feitas) + ' série(s) sem registro. Concluir mesmo assim?')) return;
       modalConcluir(f);
-    };
+    });
+    liga('bImprimir', imprimir);
   }
 
   // Cronômetro de descanso
   var timerInt = null, timerFim = 0;
+  function barraTimer() {
+    var el = document.getElementById('timer');
+    if (!el) {
+      el = document.createElement('div'); el.id = 'timer';
+      el.className = 'fixed left-1/2 -translate-x-1/2 bottom-24 z-40 bg-[#131B2E] border border-orange-500/40 rounded-2xl px-4 py-2 flex items-center gap-4 shadow-2xl';
+      el.innerHTML = '<span class="lbl">Descanso</span><span id="timerTxt" class="display text-2xl font-black">0:00</span><button id="timerParar" class="b b-sm b-g">Parar</button>';
+      document.body.appendChild(el);
+      document.getElementById('timerParar').onclick = pararTimer;
+    }
+    return el;
+  }
   function ticTimer() {
-    var box = document.getElementById('timer'), txt = document.getElementById('timerTxt');
     var r = Math.max(0, Math.round((timerFim - Date.now()) / 1000));
-    if (box) { box.classList.remove('hidden'); txt.textContent = Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); }
+    barraTimer(); document.getElementById('timerTxt').textContent = Math.floor(r / 60) + ':' + pad(r % 60);
     if (r <= 0) { pararTimer(); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); toast('Descanso acabou, bora! 💪'); }
   }
-  function iniciarTimer(seg) {
-    pararTimer();
-    timerFim = Date.now() + seg * 1000;
-    ticTimer(); timerInt = setInterval(ticTimer, 250);
-  }
-  function pararTimer() {
-    clearInterval(timerInt); timerInt = null; timerFim = 0;
-    var box = document.getElementById('timer'); if (box) box.classList.add('hidden');
-  }
+  function iniciarTimer(seg) { pararTimer(); timerFim = Date.now() + seg * 1000; ticTimer(); timerInt = setInterval(ticTimer, 250); }
+  function pararTimer() { clearInterval(timerInt); timerInt = null; var el = document.getElementById('timer'); if (el) el.remove(); }
 
   function fecharModal() { $modal.innerHTML = ''; }
   function abrirVideo(ex) {
-    var id = youtubeId(ex.video_url);
-    if (!id) {
-      var url = ex.video_url || ('https://www.youtube.com/results?search_query=' + encodeURIComponent('como fazer ' + ex.nome + ' execução correta'));
-      window.open(url, '_blank', 'noopener');
+    var url = ex.video_url || '', id = youtubeId(url);
+    var miolo = '';
+    if (id) miolo = '<iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+    else if (/^https:\/\/.+\.(mp4|webm|mov)(\?|$)/i.test(url)) miolo = '<video class="w-full h-full" src="' + esc(url) + '" controls autoplay playsinline></video>';
+    else {
+      window.open(/^https?:\/\//i.test(url) ? url : ('https://www.youtube.com/results?search_query=' + encodeURIComponent('como fazer ' + ex.nome + ' execução correta')), '_blank', 'noopener');
       return;
     }
-    $modal.innerHTML = '<div class="fixed inset-0 bg-black/90 z-[150] flex flex-col justify-center p-4" id="mFundo">' +
-      '<div class="max-w-md w-full mx-auto"><div class="flex justify-between items-center mb-3"><p class="font-black">' + esc(ex.nome) + '</p>' +
-      '<button id="mFechar" class="text-zinc-400 font-black text-xl px-2">✕</button></div>' +
-      '<div class="aspect-video rounded-2xl overflow-hidden bg-zinc-900"><iframe class="w-full h-full" src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div></div></div>';
-    document.getElementById('mFechar').onclick = fecharModal;
+    $modal.innerHTML = '<div class="fixed inset-0 bg-black/90 z-[150] flex flex-col justify-center p-4"><div class="max-w-xl w-full mx-auto">' +
+      '<div class="flex justify-between items-center mb-3"><p class="font-black">' + esc(ex.nome) + '</p><button id="mFechar" class="b b-sm b-g">Fechar</button></div>' +
+      '<div class="aspect-video rounded-2xl overflow-hidden bg-zinc-900">' + miolo + '</div></div></div>';
+    liga('mFechar', fecharModal);
   }
 
   function modalConcluir(f) {
     var escolhida = 0;
     $modal.innerHTML = '<div class="fixed inset-0 bg-black/80 z-[150] flex items-end sm:items-center justify-center">' +
-      '<div class="bg-zinc-900 border border-white/10 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 safe-bottom fade">' +
-        '<p class="text-xl font-black">Treino concluído! 🔥</p><p class="text-sm text-zinc-400 mt-1">Como foi hoje?</p>' +
-        '<div class="flex justify-between my-5" id="emo">' + ['😫', '😕', '🙂', '😀', '🔥'].map(function (e, i) { return '<button data-s="' + (i + 1) + '" class="text-3xl w-14 h-14 rounded-2xl bg-zinc-800">' + e + '</button>'; }).join('') + '</div>' +
-        '<textarea id="mCom" rows="2" class="inp" placeholder="Algum recado para o Felipe? (opcional)"></textarea>' +
-        '<button id="mSalvar" class="btn mt-4">Salvar treino</button>' +
-        '<button id="mCancelar" class="w-full text-sm text-zinc-500 font-bold mt-3 py-2">Voltar</button>' +
+      '<div class="panel w-full max-w-md !rounded-b-none sm:!rounded-[1.75rem] p-6 safe-bottom fade">' +
+        '<p class="eyebrow">Treino concluído</p><p class="display text-2xl font-black mt-1">Como foi hoje?</p>' +
+        '<div class="flex justify-between my-5">' + EMO.slice(1).map(function (e, i) { return '<button data-s="' + (i + 1) + '" class="text-3xl w-14 h-14 rounded-2xl bg-zinc-800">' + e + '</button>'; }).join('') + '</div>' +
+        '<textarea id="mCom" rows="2" class="field" placeholder="Algum recado para o ' + esc(primeiroNome(NOME_PERSONAL)) + '? (opcional)"></textarea>' +
+        '<button id="mSalvar" class="b b-p w-full mt-4">Salvar treino</button><button id="mCancelar" class="b b-g w-full mt-2">Voltar</button>' +
       '</div></div>';
-    Array.prototype.forEach.call($modal.querySelectorAll('[data-s]'), function (b) {
+    todos($modal, '[data-s]', function (b) {
       b.onclick = function () {
         escolhida = parseInt(b.getAttribute('data-s'), 10);
-        Array.prototype.forEach.call($modal.querySelectorAll('[data-s]'), function (x) { x.className = 'text-3xl w-14 h-14 rounded-2xl ' + (x === b ? 'bg-orange-500' : 'bg-zinc-800'); });
+        todos($modal, '[data-s]', function (x) { x.className = 'text-3xl w-14 h-14 rounded-2xl ' + (x === b ? 'bg-orange-500' : 'bg-zinc-800'); });
       };
     });
-    document.getElementById('mCancelar').onclick = fecharModal;
-    document.getElementById('mSalvar').onclick = async function () {
+    liga('mCancelar', fecharModal);
+    liga('mSalvar', async function () {
       var btn = this; btn.disabled = true; btn.textContent = 'Salvando...';
       var com = document.getElementById('mCom').value.trim();
       var ok = await registrarTreino(f, escolhida, com);
       if (!ok) { btn.disabled = false; btn.textContent = 'Salvar treino'; return toast('Não salvou. Verifique a internet.'); }
-      S.treino = null; salvarTreinoLocal(); pararTimer();
-      var msg = 'Oi Felipe! Concluí o ' + f.titulo + ' hoje' + (escolhida ? ' ' + ['😫', '😕', '🙂', '😀', '🔥'][escolhida - 1] : '') + (com ? '. ' + com : '.');
+      pararTimer();
+      var msg = 'Oi Felipe! Concluí o ' + f.titulo + ' hoje' + (escolhida ? ' ' + EMO[escolhida] : '') + (com ? '. ' + com : '.');
       $modal.innerHTML = '<div class="fixed inset-0 bg-black/80 z-[150] flex items-end sm:items-center justify-center">' +
-        '<div class="bg-zinc-900 border border-white/10 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 safe-bottom text-center fade">' +
-          '<p class="text-5xl">🏆</p><p class="text-xl font-black mt-3">Mandou bem!</p><p class="text-sm text-zinc-400 mt-1">' + treinosNoMes() + ' treino(s) este mês.</p>' +
-          '<a href="' + linkWhats(msg) + '" class="btn block mt-5 !bg-green-500">Avisar o Felipe no WhatsApp</a>' +
-          '<button id="mOk" class="w-full text-sm text-zinc-400 font-bold mt-3 py-2">Fechar</button>' +
-        '</div></div>';
-      document.getElementById('mOk').onclick = function () { fecharModal(); S.emTreino = false; S.aba = 'inicio'; render(); };
+        '<div class="panel w-full max-w-md !rounded-b-none sm:!rounded-[1.75rem] p-6 safe-bottom text-center fade">' +
+          '<p class="text-5xl">🏆</p><p class="display text-2xl font-black mt-3">Mandou bem!</p><p class="text-sm text-zinc-400 mt-1">Sequência: ' + sequencia() + ' dia(s) · ' + treinosNoMes() + ' treino(s) este mês.</p>' +
+          '<a href="' + linkWhats(msg) + '" target="_blank" rel="noopener" class="b b-w w-full mt-5">Avisar o ' + esc(primeiroNome(NOME_PERSONAL)) + ' no WhatsApp</a>' +
+          '<button id="mOk" class="b b-g w-full mt-2">Fechar</button></div></div>';
+      liga('mOk', function () { fecharModal(); S.aba = 'painel'; render(); window.scrollTo(0, 0); });
+    });
+  }
+
+  // Ficha para imprimir ou salvar em PDF
+  function imprimir() {
+    var a = S.aluno || {}, d = (S.anam && S.anam.dados) || {};
+    var lista = fichasOrdenadas();
+    var venc = new Date(); venc.setDate(venc.getDate() + 42);
+    var html = '<div class="pr-top"><div><h1>Prontuário de treinamento</h1><div>' + esc(NOME_PERSONAL) + ' · ' + CREF + ' · Consultoria online</div></div>' +
+      '<div style="text-align:right"><b>' + esc(a.nome || '') + '</b><br>Emitido em ' + dataLonga(new Date()) + '</div></div>' +
+      '<div class="pr-meta"><div><b>Objetivo</b>' + esc(a.objetivo || d.objetivo || '—') + '</div><div><b>Frequência semanal</b>' + esc(d.frequencia ? d.frequencia + 'x por semana' : lista.length + ' divisões') + '</div>' +
+      '<div><b>Ciclo estimado</b>6 semanas</div><div><b>Vencimento do ciclo</b>' + dataLonga(venc) + '</div></div>';
+    lista.forEach(function (f, i) {
+      html += '<h2>Divisão ' + letra(i) + ' · ' + esc(f.titulo) + ' (' + esc(f.dia_semana) + ')' + (f.foco ? ' · Foco: ' + esc(f.foco) : '') + '</h2>' +
+        (f.observacao ? '<p style="margin:0 0 6px">' + esc(f.observacao) + '</p>' : '') +
+        '<table><thead><tr><th style="width:4%">#</th><th style="width:30%">Exercício e orientação</th><th style="width:28%">Prescrição</th><th style="width:18%">Última sessão</th><th>Racional técnico e orientações</th></tr></thead><tbody>';
+      (f.exercicios || []).forEach(function (ex, k) {
+        var ult = ultimaSessao(ex);
+        var presc = [nSeries(ex) + ' séries × ' + (ex.reps || '—'), ex.rir ? 'RIR ' + ex.rir : '', ex.descanso ? 'Descanso ' + ex.descanso : '', ex.cadencia ? 'Cadência ' + ex.cadencia : '', ex.carga || ''].filter(Boolean).join(' · ');
+        html += '<tr><td>' + pad(k + 1) + '</td><td><b>' + esc(ex.nome) + '</b></td><td>' + esc(presc) + '</td><td>' + (ult ? esc((ult.s.carga != null ? fmt(ult.s.carga) + ' kg' : '') + ' × ' + (ult.s.reps != null ? ult.s.reps : '—')) : '—') + '</td><td>' + esc(ex.dica || '') + '</td></tr>';
+      });
+      html += '</tbody></table>';
+    });
+    html += '<div class="pr-foot">Interrompa o exercício em caso de dor aguda e comunique o responsável técnico. ' + esc(NOME_PERSONAL) + ' · ' + CREF + '.</div>';
+    document.getElementById('print').innerHTML = html;
+    setTimeout(function () { window.print(); }, 50);
+  }
+
+  // ---------------------------------------------------------------
+  // Check-in
+  // ---------------------------------------------------------------
+  function abaCheckin() {
+    var pesoAtual = ultimoPeso()[0];
+    var html = intro('Check-in periódico', 'Como você está?', 'Faça uma vez por semana. O ' + primeiroNome(NOME_PERSONAL) + ' usa isso para ajustar seu treino.');
+    html += '<div class="grid lg:grid-cols-[1fr_18rem] gap-3"><form id="fChk" class="panel p-5 flex flex-col gap-5">' +
+      '<div><div class="flex justify-between"><span class="lbl">Dor articular</span><span id="vDor" class="font-black text-red-400">0</span></div><input id="cDor" type="range" min="0" max="10" value="0" class="r-red mt-2"><div class="flex justify-between text-[10px] text-zinc-500 font-bold"><span>0 sem dor</span><span>10 dor máxima</span></div></div>' +
+      '<label class="flex flex-col gap-1.5"><span class="lbl">Local da dor</span><select id="cLocal" class="field">' + LOCAIS_DOR.map(function (l) { return '<option>' + esc(l) + '</option>'; }).join('') + '</select></label>' +
+      '<div><div class="flex justify-between"><span class="lbl">Fadiga geral</span><span id="vFad" class="font-black text-amber-400">0</span></div><input id="cFad" type="range" min="0" max="10" value="0" class="r-amber mt-2"><div class="flex justify-between text-[10px] text-zinc-500 font-bold"><span>0 descansado</span><span>10 exausto</span></div></div>' +
+      '<label class="flex flex-col gap-1.5"><span class="lbl">Peso corporal (kg)</span><input id="cPeso" inputmode="decimal" class="field" placeholder="' + (pesoAtual ? fmt(pesoAtual.p) : 'Ex.: 78,5') + '"></label>' +
+      '<label class="flex flex-col gap-1.5"><span class="lbl">Observações</span><textarea id="cObs" class="field" placeholder="Como foi a semana, sono, alimentação..."></textarea></label>' +
+      '<p class="text-xs text-zinc-500">Dor intensa ou persistente deve ser avaliada por profissional de saúde.</p>' +
+      '<button class="b b-p w-full" id="bChk">Enviar check-in</button></form>' +
+      '<aside class="panel p-5"><p class="eyebrow">Linha do tempo</p><p class="text-sm text-zinc-400 mt-1">Crie uma linha do tempo do seu corpo.</p><div class="mt-3">';
+    if (!S.checkins.length) html += '<p class="text-sm text-zinc-500">Seus check-ins aparecem aqui.</p>';
+    S.checkins.slice(0, 8).forEach(function (c) {
+      html += '<div class="py-2 border-b border-zinc-800 last:border-0"><p class="text-xs text-zinc-500 font-bold">' + dataBR(c.criado_em) + '</p><p class="text-sm"><span class="text-red-400 font-bold">Dor ' + (c.dor == null ? '—' : c.dor) + '</span> · <span class="text-amber-400 font-bold">Fadiga ' + (c.fadiga == null ? '—' : c.fadiga) + '</span>' + (c.peso != null ? ' · ' + fmt(c.peso) + ' kg' : '') + '</p>' +
+        (c.local_dor && c.local_dor !== LOCAIS_DOR[0] ? '<p class="text-xs text-zinc-400">' + esc(c.local_dor) + '</p>' : '') + '</div>';
+    });
+    html += '</div></aside></div>';
+    return html;
+  }
+  function ligarCheckin() {
+    var f = document.getElementById('fChk'); if (!f) return;
+    var dor = document.getElementById('cDor'), fad = document.getElementById('cFad');
+    dor.oninput = function () { document.getElementById('vDor').textContent = dor.value; };
+    fad.oninput = function () { document.getElementById('vFad').textContent = fad.value; };
+    f.onsubmit = async function (e) {
+      e.preventDefault();
+      var peso = num(document.getElementById('cPeso').value);
+      if (peso !== null && (peso < 25 || peso > 350)) return toast('Confira o peso, em kg.');
+      var c = { dor: +dor.value, local_dor: document.getElementById('cLocal').value, fadiga: +fad.value, peso: peso, obs: document.getElementById('cObs').value.trim() || null };
+      var b = document.getElementById('bChk'); b.disabled = true;
+      var ok = await registrarCheckin(c);
+      b.disabled = false;
+      if (!ok) return toast('Não salvou. Verifique a internet.');
+      render(); window.scrollTo(0, 0);
+      if (c.dor >= 7) {
+        $modal.innerHTML = '<div class="fixed inset-0 bg-black/80 z-[150] flex items-center justify-center p-4"><div class="panel max-w-sm w-full p-6 text-center">' +
+          '<p class="display text-xl font-black">Dor alta registrada</p><p class="text-sm text-zinc-400 mt-2">Evite o exercício que dói e avise o ' + esc(primeiroNome(NOME_PERSONAL)) + ' para ajustar o treino.</p>' +
+          '<a target="_blank" rel="noopener" class="b b-w w-full mt-4" href="' + linkWhats('Oi Felipe! Fiz o check-in com dor ' + c.dor + ' (' + c.local_dor + ').') + '">Avisar no WhatsApp</a><button id="mOk" class="b b-g w-full mt-2">Fechar</button></div></div>';
+        liga('mOk', fecharModal);
+      } else toast('Check-in enviado!');
+    };
+  }
+
+  // ---------------------------------------------------------------
+  // Perfil
+  // ---------------------------------------------------------------
+  function abaPerfil() {
+    var a = S.aluno || {};
+    var html = intro('Perfil', 'Seus dados', '');
+    html += '<div class="grid lg:grid-cols-2 gap-3">' +
+      '<form id="fPerfil" class="panel p-5 flex flex-col gap-3"><p class="eyebrow">Cadastro</p>' +
+        '<label class="flex flex-col gap-1.5"><span class="lbl">Nome</span><input id="pNome" class="field" value="' + esc(a.nome) + '"></label>' +
+        '<label class="flex flex-col gap-1.5"><span class="lbl">WhatsApp</span><input id="pWhats" type="tel" class="field" value="' + esc(a.whatsapp || '') + '"></label>' +
+        '<label class="flex flex-col gap-1.5"><span class="lbl">Seu objetivo</span><input id="pObj" class="field" placeholder="Ex.: perder 5 kg" value="' + esc(a.objetivo || '') + '"></label>' +
+        '<p class="text-xs text-zinc-500 break-all">' + esc(a.email || '') + '</p><button class="b b-p">Salvar</button></form>';
+    html += '<div class="panel p-5"><p class="eyebrow">Peso e medidas</p><p class="text-sm text-zinc-400 mt-1 mb-3">Registre uma vez por semana, de manhã.</p>' +
+      '<form id="fMed" class="flex gap-2"><input id="mPeso" inputmode="decimal" class="field" placeholder="Peso (kg)"><input id="mCint" inputmode="decimal" class="field" placeholder="Cintura (cm)"><button class="b b-p shrink-0">OK</button></form>';
+    S.medidas.slice(0, 5).forEach(function (m) {
+      html += '<div class="flex justify-between py-2 border-b border-zinc-800 last:border-0 text-sm"><span class="text-zinc-400">' + dataBR(String(m.data).slice(0, 10) + 'T12:00:00') + '</span><span class="font-bold">' +
+        (m.peso != null ? fmt(m.peso) + ' kg' : '') + (m.cintura != null ? ' · cintura ' + fmt(m.cintura) + ' cm' : '') + '</span></div>';
+    });
+    html += '</div>';
+    html += '<form id="fSenha" class="panel p-5 flex flex-col gap-3"><p class="eyebrow">Segurança da conta</p>' +
+      '<input id="sNova" type="password" minlength="6" autocomplete="new-password" class="field" placeholder="Nova senha (mín. 6)" required>' +
+      '<input id="sConf" type="password" minlength="6" autocomplete="new-password" class="field" placeholder="Repita a nova senha" required>' +
+      '<button class="b b-d">Alterar senha</button></form>';
+    html += '<div class="panel p-5 flex flex-col gap-2"><p class="eyebrow">Aplicativo</p><button id="bInstalar" class="b b-d">📲 Colocar na tela do celular</button>' +
+      '<button id="bSair" class="b b-x">Sair da conta</button></div></div>';
+    return html;
+  }
+  function ligarPerfil() {
+    liga('bSair', sair);
+    liga('bInstalar', instrucoesInstalar);
+    var fp = document.getElementById('fPerfil');
+    if (fp) fp.onsubmit = async function (e) {
+      e.preventDefault();
+      var nome = document.getElementById('pNome').value.trim(), wz = document.getElementById('pWhats').value.trim(), obj = document.getElementById('pObj').value.trim();
+      if (!DEMO) { var r = await sb.from('alunos').update({ nome: nome, whatsapp: wz, objetivo: obj || null }).eq('id', S.user.id); if (r.error) return toast('Não salvou, tente de novo.'); }
+      S.aluno.nome = nome; S.aluno.whatsapp = wz; S.aluno.objetivo = obj; toast('Perfil salvo!'); render();
+    };
+    var fm = document.getElementById('fMed');
+    if (fm) fm.onsubmit = async function (e) {
+      e.preventDefault();
+      var peso = num(document.getElementById('mPeso').value), cint = num(document.getElementById('mCint').value);
+      if (peso === null && cint === null) return toast('Digite o peso ou a cintura.');
+      if (peso !== null && (peso < 25 || peso > 350)) return toast('Confira o peso, em kg.');
+      if (await registrarMedida(peso, cint)) { toast('Registrado!'); render(); } else toast('Não salvou, tente de novo.');
+    };
+    var fs = document.getElementById('fSenha');
+    if (fs) fs.onsubmit = async function (e) {
+      e.preventDefault();
+      var n1 = document.getElementById('sNova').value, n2 = document.getElementById('sConf').value;
+      if (n1 !== n2) return toast('As senhas não são iguais.');
+      if (DEMO) return toast('Na versão de teste não muda a senha.');
+      var r = await sb.auth.updateUser({ password: n1 });
+      if (r.error) return toast('Não deu certo: ' + r.error.message);
+      fs.reset(); toast('Senha alterada!');
     };
   }
 
@@ -599,30 +808,19 @@
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); promptInstalar = e; mostrarBannerInstalar(); });
   function instalado() { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; }
   function ehIOS() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
-
   function instrucoesInstalar() {
-    if (promptInstalar) {
-      promptInstalar.prompt();
-      promptInstalar.userChoice.then(function () { promptInstalar = null; var b = document.getElementById('banner'); if (b) b.remove(); });
-      return;
-    }
+    if (promptInstalar) { promptInstalar.prompt(); promptInstalar.userChoice.then(function () { promptInstalar = null; var b = document.getElementById('banner'); if (b) b.remove(); }); return; }
     var ios = ehIOS();
-    $modal.innerHTML = '<div class="fixed inset-0 bg-black/80 z-[150] flex items-end justify-center" id="mFundo">' +
-      '<div class="bg-zinc-900 border border-white/10 w-full max-w-md rounded-t-3xl p-6 safe-bottom fade">' +
-        '<p class="text-xl font-black">Coloque o treino na tela do celular</p>' +
-        '<p class="text-sm text-zinc-400 mt-1 mb-4">Vira um ícone igual a um aplicativo, sem baixar nada.</p>' +
-        (ios
-          ? '<ol class="flex flex-col gap-3 text-sm font-bold"><li>1. Abra este link no <b class="text-orange-400">Safari</b></li><li>2. Toque no botão <b class="text-orange-400">Compartilhar</b> (quadrado com seta para cima)</li><li>3. Toque em <b class="text-orange-400">Adicionar à Tela de Início</b></li><li>4. Toque em <b class="text-orange-400">Adicionar</b></li></ol>'
-          : '<ol class="flex flex-col gap-3 text-sm font-bold"><li>1. Abra este link no <b class="text-orange-400">Chrome</b></li><li>2. Toque nos <b class="text-orange-400">3 pontinhos</b> no canto de cima</li><li>3. Toque em <b class="text-orange-400">Instalar app</b> ou <b class="text-orange-400">Adicionar à tela inicial</b></li></ol>') +
-        '<button id="mOk" class="btn mt-6">Entendi</button>' +
-      '</div></div>';
-    document.getElementById('mOk').onclick = fecharModal;
+    $modal.innerHTML = '<div class="fixed inset-0 bg-black/80 z-[150] flex items-end justify-center"><div class="panel w-full max-w-md !rounded-b-none p-6 safe-bottom fade">' +
+      '<p class="display text-xl font-black">Coloque o treino na tela do celular</p><p class="text-sm text-zinc-400 mt-1 mb-4">Vira um ícone igual a um aplicativo, sem baixar nada.</p>' +
+      (ios ? '<ol class="flex flex-col gap-3 text-sm font-bold"><li>1. Abra este link no <b class="text-orange-400">Safari</b></li><li>2. Toque em <b class="text-orange-400">Compartilhar</b> (quadrado com seta)</li><li>3. Toque em <b class="text-orange-400">Adicionar à Tela de Início</b></li></ol>'
+           : '<ol class="flex flex-col gap-3 text-sm font-bold"><li>1. Abra este link no <b class="text-orange-400">Chrome</b></li><li>2. Toque nos <b class="text-orange-400">3 pontinhos</b></li><li>3. Toque em <b class="text-orange-400">Instalar app</b> ou <b class="text-orange-400">Adicionar à tela inicial</b></li></ol>') +
+      '<button id="mOk" class="b b-p w-full mt-6">Entendi</button></div></div>';
+    liga('mOk', fecharModal);
   }
-
   function mostrarBannerInstalar() {
-    if (instalado() || document.getElementById('banner')) return;
-    var ate = parseInt(localStorage.getItem('aluno_banner_ate') || '0', 10);
-    if (Date.now() < ate) return;
+    if (S.tela !== 'app' || instalado() || document.getElementById('banner')) return;
+    if (Date.now() < parseInt(localStorage.getItem('aluno_banner_ate') || '0', 10)) return;
     if (!promptInstalar && !/android|iphone|ipad|ipod/i.test(navigator.userAgent) && !ehIOS()) return;
     var d = document.createElement('div');
     d.id = 'banner';
@@ -630,64 +828,32 @@
     d.innerHTML = '<img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt=""><div class="flex-1 text-xs font-extrabold leading-tight">Coloque seu treino na tela do celular, igual a um app.</div>' +
       '<button id="bBanner" class="bg-zinc-950 text-white text-xs font-black px-3 py-2 rounded-xl">Como?</button><button id="xBanner" class="font-black px-1">✕</button>';
     document.body.appendChild(d);
-    document.getElementById('bBanner').onclick = instrucoesInstalar;
-    document.getElementById('xBanner').onclick = function () { localStorage.setItem('aluno_banner_ate', String(Date.now() + 7 * 864e5)); d.remove(); };
+    liga('bBanner', instrucoesInstalar);
+    liga('xBanner', function () { localStorage.setItem('aluno_banner_ate', String(Date.now() + 7 * 864e5)); d.remove(); });
   }
 
   // ---------------------------------------------------------------
   // Render principal
   // ---------------------------------------------------------------
   function render() {
-    pararTimer();
-    if (S.tela === 'carregando') {
-      $app.innerHTML = '<div class="min-h-screen flex items-center justify-center"><img src="/aluno/icon-192.png" class="w-16 h-16 rounded-2xl animate-pulse" alt=""></div>';
-      return;
-    }
+    if (S.tela === 'carregando') { $app.innerHTML = '<div class="min-h-screen flex items-center justify-center"><img src="/aluno/icon-192.png" class="w-16 h-16 rounded-2xl animate-pulse" alt=""></div>'; return; }
     if (S.tela === 'login') return telaLogin();
     if (S.tela === 'cadastro') return telaCadastro();
     if (S.tela === 'esqueci') return telaEsqueci();
     if (S.tela === 'novaSenha') return telaNovaSenha();
-    if (S.tela === 'bloqueado') return telaBloqueado();
-    if (S.emTreino && S.treino) return telaTreino();
 
-    var corpo = S.aba === 'fichas' ? abaFichas() : S.aba === 'perfil' ? abaPerfil() : abaInicio();
+    var corpo = S.aba === 'treino' ? abaTreino() : S.aba === 'checkin' ? abaCheckin() : S.aba === 'perfil' ? abaPerfil() : S.aba === 'anamnese' ? abaAnamnese() : abaPainel();
     $app.innerHTML = (DEMO ? '<div class="bg-orange-500 text-zinc-950 text-[11px] font-black text-center py-1.5 uppercase tracking-widest">Versão de teste · treino de exemplo</div>' : '') +
-      cabecalho() + corpo + navInferior();
+      cabecalho() + '<main class="max-w-3xl mx-auto px-4 pt-6 pb-32 fade">' + corpo + '</main>' + navInferior();
 
-    Array.prototype.forEach.call($app.querySelectorAll('[data-aba]'), function (b) { b.onclick = function () { S.aba = b.getAttribute('data-aba'); render(); window.scrollTo(0, 0); }; });
-    Array.prototype.forEach.call($app.querySelectorAll('[data-dia]'), function (b) { b.onclick = function () { S.dia = parseInt(b.getAttribute('data-dia'), 10); render(); }; });
-    Array.prototype.forEach.call($app.querySelectorAll('[data-iniciar]'), function (b) {
-      b.onclick = function () {
-        var id = b.getAttribute('data-iniciar');
-        if (!S.treino || String(S.treino.fichaId) !== String(id)) S.treino = { fichaId: id, feitos: [] };
-        salvarTreinoLocal(); S.emTreino = true; render(); window.scrollTo(0, 0);
-      };
-    });
-    var cont = $app.querySelector('[data-continuar]');
-    if (cont) cont.onclick = function () { S.emTreino = true; render(); window.scrollTo(0, 0); };
-
-    if (S.aba === 'perfil') {
-      document.getElementById('bSair').onclick = sair;
-      document.getElementById('bInstalar').onclick = instrucoesInstalar;
-      document.getElementById('fPerfil').onsubmit = async function (e) {
-        e.preventDefault();
-        var nome = document.getElementById('pNome').value.trim(), wz = document.getElementById('pWhats').value.trim(), obj = document.getElementById('pObj').value.trim();
-        if (!DEMO) {
-          var r = await sb.from('alunos').update({ nome: nome, whatsapp: wz, objetivo: obj || null }).eq('id', S.user.id);
-          if (r.error) return toast('Não salvou, tente de novo.');
-        }
-        S.aluno.nome = nome; S.aluno.whatsapp = wz; S.aluno.objetivo = obj; toast('Perfil salvo!'); render();
-      };
-      document.getElementById('fMed').onsubmit = async function (e) {
-        e.preventDefault();
-        function n(id) { var v = parseFloat(String(document.getElementById(id).value).replace(',', '.')); return isNaN(v) ? null : v; }
-        var peso = n('mPeso'), cint = n('mCint');
-        if (peso === null && cint === null) return toast('Digite o peso ou a cintura.');
-        if (peso !== null && (peso < 25 || peso > 350)) return toast('Confira o peso, em kg.');
-        if (await registrarMedida(peso, cint)) { toast('Registrado! O Felipe acompanha por aqui.'); render(); }
-        else toast('Não salvou, tente de novo.');
-      };
-    }
+    liga('bSairTopo', sair);
+    todos($app, '[data-aba]', function (b) { b.onclick = function () { S.aba = b.getAttribute('data-aba'); render(); window.scrollTo(0, 0); }; });
+    todos($app, '[data-abrir-split]', function (b) { b.onclick = function () { S.split = parseInt(b.getAttribute('data-abrir-split'), 10); S.aba = 'treino'; render(); window.scrollTo(0, 0); }; });
+    liga('bPdf', imprimir);
+    if (S.aba === 'treino') ligarTreino();
+    if (S.aba === 'checkin') ligarCheckin();
+    if (S.aba === 'perfil') ligarPerfil();
+    if (S.aba === 'anamnese') ligarAnamnese();
     mostrarBannerInstalar();
   }
 
@@ -697,7 +863,6 @@
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('/aluno/sw.js', { scope: '/aluno/' }).catch(function () {}); });
   }
-
   (async function iniciar() {
     if (DEMO) { S.tela = 'login'; return render(); }
     sb.auth.onAuthStateChange(function (evento, sessao) {

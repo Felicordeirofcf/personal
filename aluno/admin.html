@@ -5,22 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Painel do Personal · Área do Aluno</title>
   <meta name="robots" content="noindex">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" content="#090D14">
   <link rel="icon" type="image/png" href="/aluno/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Montserrat', 'sans-serif'] } } } }</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/aluno/config.js"></script>
+  <link rel="stylesheet" href="/aluno/evo.css">
   <style>
-    body { background: #09090b; }
-    .card { background: rgba(39,39,42,.45); border: 1px solid rgba(255,255,255,.06); }
+    .card { background: #131B2E; border: 1px solid #27272a; border-radius: 1.25rem !important; }
     .inp { width: 100%; background: #09090b; border: 1px solid #3f3f46; border-radius: .7rem; padding: .6rem .75rem; color: #fff; outline: none; font-weight: 600; font-size: .9rem; }
     .inp:focus { border-color: #f97316; }
     textarea.inp { min-height: 90px; font-weight: 500; }
-    .btn { background: #f97316; color: #09090b; font-weight: 900; padding: .7rem 1rem; border-radius: .8rem; text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; }
+    .btn { background: #f97316; color: #09090b; font-weight: 800; min-height: 2.75rem; padding: .6rem 1rem; border-radius: .75rem; font-size: .85rem; }
     .btn:disabled { opacity: .5; }
-    .btn-g { background: #27272a; color: #fff; font-weight: 800; padding: .6rem .9rem; border-radius: .8rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; display: inline-block; }
+    .btn-g { background: #0f172a; border: 1px solid #27272a; color: #fff; font-weight: 800; padding: .55rem .9rem; border-radius: .75rem; font-size: .8rem; display: inline-block; }
     .lbl { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .12em; color: #71717a; }
     .chip { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; border-radius: 999px; padding: .15rem .5rem; white-space: nowrap; }
     .tab { padding: .55rem .9rem; border-radius: .7rem; font-weight: 800; font-size: .8rem; color: #a1a1aa; }
@@ -37,6 +37,8 @@
   var CFG = window.AREA_CONFIG || {};
   var DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
   var EMO = ['', '😫', '😕', '🙂', '😀', '🔥'];
+  var PARQ = ['Problema de coração com atividade só supervisionada', 'Dor no peito durante atividade física', 'Dor no peito no último mês', 'Perde equilíbrio por tontura ou já desmaiou', 'Problema ósseo ou articular que pode piorar', 'Toma remédio para pressão ou coração', 'Outra razão para não praticar atividade física'];
+  var CAMPOS_ANAM = [['objetivo', 'Objetivo'], ['objetivo_detalhe', 'Em detalhe'], ['idade', 'Idade'], ['altura', 'Altura (cm)'], ['peso', 'Peso (kg)'], ['frequencia', 'Dias por semana'], ['tempo', 'Tempo por treino'], ['local', 'Local'], ['experiencia', 'Experiência'], ['rotina', 'Rotina e trabalho'], ['lesoes', 'Lesões e dores'], ['doencas', 'Doenças'], ['medicamentos', 'Medicamentos'], ['cirurgias', 'Cirurgias'], ['obs', 'Observações']];
   var DEMO = !(CFG.supabaseUrl && CFG.supabaseAnonKey);
   var sb = DEMO ? null : window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
   var $app = document.getElementById('app');
@@ -44,7 +46,8 @@
   var S = {
     tela: 'login', aba: 'geral', busca: '', filtro: 'todos',
     alunos: [], gestao: {}, hist: [], nFichas: {}, pagMes: [],
-    alunoSel: null, sub: 'fichas', fichas: [], medidas: [], pagamentos: [], editando: null
+    alunoSel: null, sub: 'fichas', fichas: [], medidas: [], pagamentos: [], editando: null,
+    modo: 'entrar', anamSet: {}, chkRec: [], anam: null, checkins: [], series: []
   };
 
   // ---------- utilidades ----------
@@ -112,6 +115,16 @@
       { id: 2, aluno_id: 'a1', valor: 150, pago_em: dataAtras(12), referencia: '2º mês', forma: 'Pix' },
       { id: 3, aluno_id: 'a2', valor: 80, pago_em: dataAtras(25), referencia: '1º mês', forma: 'Pix' },
       { id: 4, aluno_id: 'a3', valor: 80, pago_em: dataAtras(3), referencia: '1º mês', forma: 'Pix' }
+    ],
+    anamneses: [{ aluno_id: 'a1', atualizado_em: diasAtras(39), dados: { objetivo: 'Emagrecer', objetivo_detalhe: 'Perder 6 kg', idade: '34', altura: '165', peso: '78', frequencia: '4', tempo: '60 min', local: 'Academia', experiencia: 'Intermediário (6 meses a 2 anos)', lesoes: 'Nenhuma', parq: ['nao', 'nao', 'nao', 'nao', 'sim', 'nao', 'nao'], declaro: true } }],
+    checkins: [
+      { id: 1, aluno_id: 'a2', dor: 7, local_dor: 'Joelho direito', fadiga: 6, peso: 82, obs: 'Joelho incomodou no afundo.', criado_em: diasAtras(2, 20) },
+      { id: 2, aluno_id: 'a1', dor: 1, local_dor: 'Sem dor localizada', fadiga: 3, peso: 75.6, obs: '', criado_em: diasAtras(4, 8) }
+    ],
+    series: [
+      { id: 1, aluno_id: 'a1', exercicio: 'Agachamento livre', serie: 1, carga: 40, reps: 12, rpe: 7, criado_em: diasAtras(0, 7) },
+      { id: 2, aluno_id: 'a1', exercicio: 'Agachamento livre', serie: 2, carga: 42.5, reps: 10, rpe: 8, criado_em: diasAtras(0, 7) },
+      { id: 3, aluno_id: 'a1', exercicio: 'Agachamento livre', serie: 1, carga: 37.5, reps: 12, rpe: 7, criado_em: diasAtras(5, 7) }
     ]
   };
 
@@ -125,6 +138,8 @@
       S.hist = DB.hist.slice().sort(function (a, b) { return a.concluido_em < b.concluido_em ? 1 : -1; });
       S.nFichas = {}; DB.fichas.forEach(function (f) { S.nFichas[f.aluno_id] = (S.nFichas[f.aluno_id] || 0) + 1; });
       S.pagMes = DB.pagamentos.filter(function (p) { return p.pago_em >= inicioMesISO(); });
+      S.anamSet = {}; DB.anamneses.forEach(function (x) { S.anamSet[x.aluno_id] = true; });
+      S.chkRec = DB.checkins.slice();
       return;
     }
     var r = await Promise.all([
@@ -132,7 +147,9 @@
       sb.from('alunos_gestao').select('*'),
       sb.from('historico').select('aluno_id, ficha_id, titulo, sensacao, comentario, concluido_em').order('concluido_em', { ascending: false }).limit(1500),
       sb.from('fichas').select('id, aluno_id'),
-      sb.from('pagamentos').select('*').gte('pago_em', inicioMesISO())
+      sb.from('pagamentos').select('*').gte('pago_em', inicioMesISO()),
+      sb.from('anamneses').select('aluno_id'),
+      sb.from('checkins').select('aluno_id, dor, local_dor, criado_em').gte('criado_em', new Date(Date.now() - 10 * 864e5).toISOString()).order('criado_em', { ascending: false })
     ]);
     var erro = r.find(function (x) { return x.error; });
     if (erro) toast('Erro ao carregar: ' + erro.error.message);
@@ -141,6 +158,8 @@
     S.hist = r[2].data || [];
     S.nFichas = {}; (r[3].data || []).forEach(function (f) { S.nFichas[f.aluno_id] = (S.nFichas[f.aluno_id] || 0) + 1; });
     S.pagMes = r[4].data || [];
+    S.anamSet = {}; (r[5].data || []).forEach(function (x) { S.anamSet[x.aluno_id] = true; });
+    S.chkRec = r[6].data || [];
   }
 
   async function carregarAluno(id) {
@@ -148,16 +167,23 @@
       S.fichas = DB.fichas.filter(function (f) { return f.aluno_id === id; });
       S.medidas = DB.medidas.filter(function (m) { return m.aluno_id === id; }).sort(function (a, b) { return a.data < b.data ? 1 : -1; });
       S.pagamentos = DB.pagamentos.filter(function (p) { return p.aluno_id === id; }).sort(function (a, b) { return a.pago_em < b.pago_em ? 1 : -1; });
+      S.anam = DB.anamneses.find(function (x) { return x.aluno_id === id; }) || null;
+      S.checkins = DB.checkins.filter(function (x) { return x.aluno_id === id; });
+      S.series = DB.series.filter(function (x) { return x.aluno_id === id; });
       return;
     }
     var r = await Promise.all([
       sb.from('fichas').select('*, exercicios(*)').eq('aluno_id', id).order('criado_em'),
       sb.from('medidas').select('*').eq('aluno_id', id).order('data', { ascending: false }),
-      sb.from('pagamentos').select('*').eq('aluno_id', id).order('pago_em', { ascending: false })
+      sb.from('pagamentos').select('*').eq('aluno_id', id).order('pago_em', { ascending: false }),
+      sb.from('anamneses').select('*').eq('aluno_id', id).maybeSingle(),
+      sb.from('checkins').select('*').eq('aluno_id', id).order('criado_em', { ascending: false }).limit(60),
+      sb.from('series_log').select('*').eq('aluno_id', id).order('criado_em', { ascending: false }).limit(400)
     ]);
     S.fichas = (r[0].data || []).map(function (f) { f.exercicios = (f.exercicios || []).sort(function (a, b) { return a.ordem - b.ordem; }); return f; });
     S.medidas = r[1].data || [];
     S.pagamentos = r[2].data || [];
+    S.anam = r[3].data || null; S.checkins = r[4].data || []; S.series = r[5].data || [];
   }
 
   async function salvarFicha(f) {
@@ -167,14 +193,14 @@
       else DB.fichas.push(Object.assign({}, f, { id: ++demoId, exercicios: exs }));
       return true;
     }
-    var dados = { aluno_id: f.aluno_id, titulo: f.titulo, dia_semana: f.dia_semana, observacao: f.observacao || null, atualizado_em: new Date().toISOString() };
+    var dados = { aluno_id: f.aluno_id, titulo: f.titulo, dia_semana: f.dia_semana, foco: f.foco || null, observacao: f.observacao || null, atualizado_em: new Date().toISOString() };
     var r = f.id ? await sb.from('fichas').update(dados).eq('id', f.id).select().single() : await sb.from('fichas').insert(dados).select().single();
     if (r.error) { toast('Erro: ' + r.error.message); return false; }
     var fichaId = r.data.id;
     if (f.id) await sb.from('exercicios').delete().eq('ficha_id', fichaId);
     if (exs.length) {
       var ins = await sb.from('exercicios').insert(exs.map(function (e, i) {
-        return { ficha_id: fichaId, ordem: i, nome: e.nome.trim(), series: e.series || null, reps: e.reps || null, carga: e.carga || null, descanso: e.descanso || null, video_url: e.video_url || null, dica: e.dica || null };
+        return { ficha_id: fichaId, ordem: i, nome: e.nome.trim(), series: e.series || null, reps: e.reps || null, carga: e.carga || null, descanso: e.descanso || null, rir: e.rir || null, cadencia: e.cadencia || null, video_url: e.video_url || null, dica: e.dica || null };
       }));
       if (ins.error) { toast('Erro nos exercícios: ' + ins.error.message); return false; }
     }
@@ -281,6 +307,11 @@
     if (u && u.sensacao && u.sensacao <= 2 && Date.now() - new Date(u.concluido_em) <= 10 * 864e5)
       lista.push({ peso: 5, txt: 'Último treino foi difícil ' + EMO[u.sensacao] + (u.comentario ? ': "' + u.comentario + '"' : ''), tom: 'laranja',
         msg: 'Oi ' + nome + '! Vi que o último treino (' + u.titulo + ') foi puxado. Como você está? Me conta para eu ajustar.' });
+    var dor = S.chkRec.find(function (c) { return c.aluno_id === a.id && c.dor >= 7 && Date.now() - new Date(c.criado_em) <= 10 * 864e5; });
+    if (dor) lista.push({ peso: 1.5, txt: 'Dor ' + dor.dor + '/10 no check-in' + (dor.local_dor ? ' (' + dor.local_dor + ')' : ''), tom: 'vermelho', acao: 'checkins',
+      msg: 'Oi ' + nome + '! Vi no check-in que você está com dor (' + dor.dor + '/10). Me conta como está para eu ajustar o treino.' });
+    if (!S.anamSet[a.id]) lista.push({ peso: 3.5, txt: 'Anamnese pendente', tom: 'laranja', acao: 'anamnese',
+      msg: 'Oi ' + nome + '! Para eu montar seu treino com segurança, preencha a anamnese na área do aluno: ' + linkAluno() });
     if (!i.g.vencimento) lista.push({ peso: 6, txt: 'Sem data de vencimento cadastrada', tom: 'cinza', acao: 'cadastro' });
     return lista;
   }
@@ -298,22 +329,58 @@
 
   // ---------- login ----------
   function telaLogin() {
-    $app.innerHTML = '<div class="min-h-[80vh] flex flex-col justify-center max-w-sm mx-auto">' +
+    var m = S.modo, URL_VOLTA = location.origin + '/aluno/admin.html';
+    var titulos = { entrar: ['Entrar no painel', 'Use o e-mail de admin e a senha que você criou.'], criar: ['Criar minha senha', 'Primeiro acesso: escolha a senha do painel. Ela fica só com você.'], esqueci: ['Esqueci a senha', 'Mandamos um link para o seu e-mail criar uma senha nova.'], nova: ['Nova senha', 'Digite a nova senha do painel.'] }[m];
+    var campos = m === 'nova' ? '' : '<input id="e" type="email" autocomplete="email" class="inp" placeholder="E-mail de admin" ' + (DEMO ? '' : 'required') + '>';
+    if (m !== 'esqueci') campos += '<input id="s" type="password" autocomplete="' + (m === 'entrar' ? 'current-password' : 'new-password') + '" minlength="' + (m === 'entrar' ? 1 : 8) + '" class="inp" placeholder="' + (m === 'entrar' ? 'Senha' : 'Senha (mín. 8 caracteres)') + '" ' + (DEMO ? '' : 'required') + '>';
+    if (m === 'criar' || m === 'nova') campos += '<input id="s2" type="password" autocomplete="new-password" class="inp" placeholder="Repita a senha" ' + (DEMO ? '' : 'required') + '>';
+    var rot = { entrar: 'Entrar', criar: 'Criar senha', esqueci: 'Mandar link', nova: 'Salvar nova senha' }[m];
+    $app.innerHTML = '<div class="min-h-[85vh] flex flex-col justify-center max-w-sm mx-auto">' +
       '<img src="/aluno/icon-192.png" class="w-14 h-14 rounded-2xl mb-4" alt="">' +
-      '<h1 class="text-2xl font-black">Painel do Personal</h1><p class="text-zinc-400 text-sm mb-6">Seus alunos, fichas, treinos e mensalidades.</p>' +
-      (DEMO ? '<div class="card rounded-xl p-3 text-sm text-zinc-300 mb-4">Versão de teste: alunos de exemplo. O que você mudar some ao recarregar.</div>' : '') +
-      '<form id="f" class="flex flex-col gap-3"><input id="e" type="email" class="inp" placeholder="E-mail" ' + (DEMO ? '' : 'required') + '>' +
-      '<input id="s" type="password" class="inp" placeholder="Senha" ' + (DEMO ? '' : 'required') + '><button class="btn">Entrar</button></form></div>';
+      '<p class="eyebrow">Central do personal</p><h1 class="display text-2xl font-black mt-1">' + titulos[0] + '</h1><p class="muted text-sm mb-5">' + titulos[1] + '</p>' +
+      (DEMO ? '<div class="notice n-info mb-4">Versão de teste: alunos de exemplo. O que você mudar some ao recarregar.</div>' : '') +
+      '<form id="f" class="card p-5 flex flex-col gap-3">' + campos + '<button id="bF" class="btn">' + rot + '</button></form>' +
+      '<div class="flex justify-between text-sm font-bold mt-4">' +
+        (m === 'entrar' ? '<button data-modo="criar" class="text-orange-400">Criar minha senha (1º acesso)</button><button data-modo="esqueci" class="text-zinc-400">Esqueci a senha</button>'
+          : '<button data-modo="entrar" class="text-orange-400">← Voltar para entrar</button>') + '</div></div>';
+    todos('[data-modo]', function (b) { b.onclick = function () { S.modo = b.getAttribute('data-modo'); render(); }; });
+    function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
     document.getElementById('f').onsubmit = async function (ev) {
       ev.preventDefault();
-      if (!DEMO) {
-        var r = await sb.auth.signInWithPassword({ email: document.getElementById('e').value.trim(), password: document.getElementById('s').value });
-        if (r.error) return toast('E-mail ou senha incorretos.');
-        var adm = await sb.rpc('is_admin');
-        if (!adm.data) { await sb.auth.signOut(); return toast('Este e-mail não está na lista de admins do SQL.'); }
-      }
-      await abrirPainel();
+      if (DEMO) return abrirPainel();
+      var email = val('e').trim(), senha = val('s'), b = document.getElementById('bF');
+      if ((m === 'criar' || m === 'nova') && senha !== val('s2')) return toast('As duas senhas não são iguais.');
+      b.disabled = true;
+      try {
+        if (m === 'criar') {
+          var r = await sb.auth.signUp({ email: email, password: senha, options: { emailRedirectTo: URL_VOLTA } });
+          if (r.error) return toast('Erro: ' + r.error.message);
+          if (r.data.user && r.data.user.identities && !r.data.user.identities.length) { S.modo = 'entrar'; render(); return toast('Esse e-mail já tem senha. Entre ou use "Esqueci a senha".'); }
+          if (r.data.session) return entrarAdmin();
+          $app.querySelector('form').outerHTML = '<div class="notice n-ok">Pronto. Abra o e-mail que chegou em ' + esc(email) + ' e toque no link de confirmação. Ele volta para este painel já logado.</div>';
+          return;
+        }
+        if (m === 'esqueci') {
+          var r2 = await sb.auth.resetPasswordForEmail(email, { redirectTo: URL_VOLTA });
+          if (r2.error) return toast('Erro: ' + r2.error.message);
+          $app.querySelector('form').outerHTML = '<div class="notice n-ok">Se esse e-mail tiver conta, chega um link em alguns minutos. Veja também o spam.</div>';
+          return;
+        }
+        if (m === 'nova') {
+          var r3 = await sb.auth.updateUser({ password: senha });
+          if (r3.error) return toast('Erro: ' + r3.error.message);
+          toast('Senha salva.'); S.modo = 'entrar'; return entrarAdmin();
+        }
+        var r4 = await sb.auth.signInWithPassword({ email: email, password: senha });
+        if (r4.error) return toast(/confirm/i.test(r4.error.message) ? 'Confirme o e-mail primeiro: toque no link que chegou no seu Gmail.' : 'E-mail ou senha incorretos.');
+        await entrarAdmin();
+      } finally { if (document.getElementById('bF')) document.getElementById('bF').disabled = false; }
     };
+  }
+  async function entrarAdmin() {
+    var adm = await sb.rpc('is_admin');
+    if (!adm.data) { await sb.auth.signOut(); S.modo = 'entrar'; render(); return toast('Este e-mail não é o de admin do painel.'); }
+    await abrirPainel();
   }
   async function abrirPainel() { await carregarTudo(); S.tela = 'painel'; render(); }
 
@@ -347,7 +414,7 @@
         : it.al.msg && wa(it.a.whatsapp, it.al.msg) ? '<a target="_blank" rel="noopener" href="' + esc(wa(it.a.whatsapp, it.al.msg)) + '" class="btn-g !bg-green-600 !py-1.5 !px-3 !text-[10px]">WhatsApp</a>'
         : '';
       html += '<div class="flex items-center justify-between gap-2 py-2.5 border-b border-white/5 last:border-0">' +
-        '<button data-abrir="' + esc(it.a.id) + '" data-sub="' + (it.al.acao === 'cadastro' ? 'cadastro' : 'fichas') + '" class="text-left min-w-0"><p class="font-extrabold text-sm truncate">' + esc(it.a.nome || it.a.email) + '</p>' +
+        '<button data-abrir="' + esc(it.a.id) + '" data-sub="' + (['cadastro', 'anamnese', 'checkins'].indexOf(it.al.acao) >= 0 ? it.al.acao : 'fichas') + '" class="text-left min-w-0"><p class="font-extrabold text-sm truncate">' + esc(it.a.nome || it.a.email) + '</p>' +
         '<p class="text-xs ' + (it.al.tom === 'vermelho' ? 'text-red-400' : it.al.tom === 'laranja' ? 'text-orange-400' : 'text-zinc-400') + ' truncate">' + esc(it.al.txt) + '</p></button>' + botao + '</div>';
     });
     html += '</div><div class="card rounded-2xl p-4"><p class="lbl mb-3">Últimos treinos</p>';
@@ -397,7 +464,7 @@
   function detalheAluno() {
     var a = S.alunoSel, i = info(a), nome = primeiro(a.nome);
     var msgAcesso = 'Oi ' + nome + '! Seu treino já está na área do aluno: ' + linkAluno() + ' Entre com seu e-mail e senha. Dica: coloque na tela do celular para abrir como app.';
-    var subs = [['fichas', 'Fichas'], ['historico', 'Treinos'], ['evolucao', 'Evolução'], ['cadastro', 'Cadastro e plano']];
+    var subs = [['fichas', 'Fichas'], ['anamnese', 'Anamnese'], ['checkins', 'Check-ins'], ['cargas', 'Cargas'], ['historico', 'Treinos'], ['evolucao', 'Evolução'], ['cadastro', 'Cadastro e plano']];
     var html = '<button id="bVoltar" class="text-sm font-extrabold text-zinc-400 mb-3">← Alunos</button>' +
       '<div class="card rounded-2xl p-4 mb-3"><div class="flex flex-wrap gap-3 justify-between items-start"><div class="min-w-0">' +
       '<p class="text-xl font-black">' + esc(a.nome || '(sem nome)') + '</p><p class="text-xs text-zinc-500 break-all">' + esc(a.email) + (a.whatsapp ? ' · ' + esc(a.whatsapp) : '') + '</p>' +
@@ -416,7 +483,7 @@
     var al = alertas(a).filter(function (x) { return x.acao !== 'liberar'; });
     if (al.length) html += '<div class="flex flex-wrap gap-1.5 mt-3">' + al.map(function (x) { return chip(x.txt, x.tom); }).join('') + '</div>';
     html += '</div><div class="flex gap-1 mb-3 overflow-x-auto">' + subs.map(function (s) { return '<button data-sub2="' + s[0] + '" class="tab shrink-0 ' + (S.sub === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div>';
-    html += S.sub === 'historico' ? subHistorico(a, i) : S.sub === 'evolucao' ? subEvolucao(a) : S.sub === 'cadastro' ? subCadastro(a, i) : subFichas();
+    html += S.sub === 'anamnese' ? subAnamnese() : S.sub === 'checkins' ? subCheckins() : S.sub === 'cargas' ? subCargas() : S.sub === 'historico' ? subHistorico(a, i) : S.sub === 'evolucao' ? subEvolucao(a) : S.sub === 'cadastro' ? subCadastro(a, i) : subFichas();
     return html;
   }
 
@@ -430,6 +497,43 @@
         '<div class="flex gap-2 shrink-0"><button data-editar="' + f.id + '" class="btn-g">Editar</button><button data-apagar="' + f.id + '" class="btn-g !text-red-400">Apagar</button></div></div></div>';
     });
     return html;
+  }
+
+  function subAnamnese() {
+    if (!S.anam) return '<div class="notice n-info">O aluno ainda não enviou os dados da anamnese.</div>';
+    var d = S.anam.dados || {}, parq = d.parq || [];
+    var sims = parq.filter(function (x) { return x === 'sim'; }).length;
+    var html = '<div class="card p-5 mb-3"><div class="flex justify-between items-center mb-3"><p class="eyebrow">Anamnese</p><p class="text-xs text-zinc-500">Atualizada em ' + brHora(S.anam.atualizado_em) + '</p></div><div class="grid sm:grid-cols-2 gap-x-6 gap-y-2">';
+    CAMPOS_ANAM.forEach(function (c) { if (d[c[0]]) html += '<div><p class="lbl">' + c[1] + '</p><p class="text-sm font-semibold whitespace-pre-line">' + esc(d[c[0]]) + '</p></div>'; });
+    html += '</div></div><div class="card p-5"><div class="flex justify-between items-center mb-3"><p class="eyebrow">PAR-Q</p>' + (sims ? chip(sims + ' resposta(s) Sim', 'vermelho') : chip('Tudo Não', 'verde')) + '</div>';
+    PARQ.forEach(function (q, k) {
+      var r = parq[k] || '—';
+      html += '<div class="flex justify-between gap-3 py-2 border-t border-white/5 text-sm"><span class="' + (r === 'sim' ? 'text-red-300 font-bold' : 'text-zinc-300') + '">' + (k + 1) + '. ' + esc(q) + '</span><span class="font-black ' + (r === 'sim' ? 'text-red-400' : 'text-zinc-400') + '">' + esc(r === 'sim' ? 'Sim' : r === 'nao' ? 'Não' : r) + '</span></div>';
+    });
+    if (sims) html += '<div class="notice n-err mt-3">Com Sim no PAR-Q, peça liberação médica antes de intensificar o treino.</div>';
+    return html + '<p class="text-xs text-zinc-500 mt-3">Declaração de veracidade: ' + (d.declaro ? 'aceita' : 'não marcada') + '</p></div>';
+  }
+  function subCheckins() {
+    if (!S.checkins.length) return '<div class="notice n-info">Nenhum check-in enviado ainda.</div>';
+    return S.checkins.map(function (c) {
+      var tom = c.dor >= 7 ? 'vermelho' : c.dor >= 4 ? 'laranja' : 'verde';
+      return '<div class="card p-4 mb-2"><div class="flex flex-wrap justify-between gap-2 items-center"><p class="font-black">' + brHora(c.criado_em) + '</p><div class="flex gap-1.5">' +
+        chip('Dor ' + c.dor + '/10', tom) + chip('Fadiga ' + c.fadiga + '/10', c.fadiga >= 7 ? 'laranja' : 'cinza') + (c.peso ? chip(String(c.peso).replace('.', ',') + ' kg', 'cinza') : '') + '</div></div>' +
+        (c.local_dor && c.dor > 0 ? '<p class="text-sm text-zinc-300 mt-2">Local: ' + esc(c.local_dor) + '</p>' : '') +
+        (c.obs ? '<p class="text-sm text-zinc-400 mt-1">"' + esc(c.obs) + '"</p>' : '') + '</div>';
+    }).join('');
+  }
+  function subCargas() {
+    if (!S.series.length) return '<div class="notice n-info">O aluno ainda não registrou cargas.</div>';
+    var por = {};
+    S.series.forEach(function (x) { (por[x.exercicio] = por[x.exercicio] || []).push(x); });
+    return Object.keys(por).map(function (nome) {
+      var l = por[nome], max = l.reduce(function (m, x) { return Math.max(m, Number(x.carga || 0)); }, 0);
+      return '<div class="card p-4 mb-2"><div class="flex justify-between items-center mb-2"><p class="font-black">' + esc(nome) + '</p>' + chip('Máx. ' + String(max).replace('.', ',') + ' kg', 'laranja') + '</div>' +
+        '<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr class="text-left text-zinc-500 text-[11px] uppercase"><th class="py-1">Data</th><th>Série</th><th>Carga</th><th>Reps</th><th>RPE</th></tr></thead><tbody>' +
+        l.slice(0, 12).map(function (x) { return '<tr class="border-t border-white/5"><td class="py-1.5">' + brHora(x.criado_em) + '</td><td>' + x.serie + '</td><td class="font-bold">' + (x.carga == null ? '—' : String(x.carga).replace('.', ',') + ' kg') + '</td><td>' + (x.reps == null ? '—' : x.reps) + '</td><td>' + (x.rpe == null ? '—' : x.rpe) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></div>';
+    }).join('');
   }
 
   function subHistorico(a, i) {
@@ -531,7 +635,7 @@
     return '<div class="bg-zinc-900 border border-white/5 rounded-xl p-3 flex flex-col gap-2">' +
       '<div class="flex gap-2 items-center"><span class="text-xs font-black text-zinc-500 w-5">' + (i + 1) + '</span>' + c('nome', 'Exercício (ex.: Agachamento livre)') +
       '<button data-sobe="' + i + '" class="btn-g !px-2">↑</button><button data-tira="' + i + '" class="btn-g !px-2 !text-red-400">✕</button></div>' +
-      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + c('series', 'Séries') + c('reps', 'Reps') + c('carga', 'Carga/RIR') + c('descanso', 'Descanso (60s)') + '</div>' +
+      '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' + c('series', 'Séries') + c('reps', 'Reps') + c('carga', 'Carga (kg)') + c('descanso', 'Descanso (60s)') + c('rir', 'RIR (ex.: 2)') + c('cadencia', 'Cadência (ex.: 2-0-2)') + '</div>' +
       '<div class="grid sm:grid-cols-2 gap-2">' + c('video_url', 'Link do vídeo no YouTube (opcional)') + c('dica', 'Dica de execução (opcional)') + '</div></div>';
   }
   function editor() {
@@ -540,6 +644,7 @@
       '<div class="flex justify-between items-center mb-4"><p class="text-xl font-black">' + (f.id ? 'Editar ficha' : 'Nova ficha') + ' · ' + esc(S.alunoSel.nome) + '</p><button id="eFechar" class="text-xl font-black text-zinc-400">✕</button></div>' +
       '<div class="grid sm:grid-cols-3 gap-3 mb-3"><div class="sm:col-span-2"><p class="lbl mb-1">Nome da ficha</p><input id="eTit" class="inp" placeholder="Treino A · Inferiores" value="' + esc(f.titulo) + '"></div>' +
       '<div><p class="lbl mb-1">Dia</p><select id="eDia" class="inp">' + DIAS.map(function (d) { return '<option' + (d === f.dia_semana ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select></div></div>' +
+      '<p class="lbl mb-1">Foco da divisão (opcional)</p><input id="eFoco" class="inp mb-3" placeholder="Ex.: quadríceps e glúteos" value="' + esc(f.foco || '') + '">' +
       '<p class="lbl mb-1">Observação para o aluno (opcional)</p><input id="eObs" class="inp mb-4" placeholder="Ex.: aqueça 5 minutos antes" value="' + esc(f.observacao || '') + '">' +
       '<p class="lbl mb-2">Exercícios</p><div class="flex flex-col gap-2">' + f.exercicios.map(linhaExercicio).join('') + '</div>' +
       '<button id="eAdd" class="btn-g w-full mt-3">+ Adicionar exercício</button>' +
@@ -551,7 +656,7 @@
   }
   function lerEditor() {
     var f = S.editando;
-    f.titulo = document.getElementById('eTit').value; f.dia_semana = document.getElementById('eDia').value; f.observacao = document.getElementById('eObs').value;
+    f.titulo = document.getElementById('eTit').value; f.dia_semana = document.getElementById('eDia').value; f.observacao = document.getElementById('eObs').value; f.foco = document.getElementById('eFoco').value;
     todos('[data-ex]', function (inp) { f.exercicios[+inp.getAttribute('data-ex')][inp.getAttribute('data-campo')] = inp.value; });
   }
 
@@ -566,9 +671,10 @@
     if (S.tela === 'login') return telaLogin();
     var corpo = S.aba === 'geral' ? abaGeral() : S.alunoSel ? detalheAluno() : abaAlunos();
     var pend = S.alunos.filter(function (a) { return !a.ativo; }).length;
-    $app.innerHTML = '<header class="flex justify-between items-center mb-4 gap-3"><div class="flex items-center gap-3 min-w-0"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
-      '<div class="min-w-0"><p class="font-black">Painel do Personal</p><p class="text-xs text-zinc-500 truncate">Link dos alunos: ' + esc(linkAluno()) + '</p></div></div>' +
-      '<button id="bSair" class="btn-g shrink-0">Sair</button></header>' +
+    $app.innerHTML = '<header class="sticky top-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-5 flex justify-between items-center gap-3 bg-[#090D14]/90 backdrop-blur border-b border-zinc-800"><div class="flex items-center gap-3 min-w-0"><img src="/aluno/icon-192.png" class="w-10 h-10 rounded-xl" alt="">' +
+      '<div class="min-w-0"><p class="font-black display">Felipe Personal</p><p class="text-xs text-zinc-500 truncate">Central do personal · link dos alunos: ' + esc(linkAluno()) + '</p></div></div>' +
+      '<button id="bSair" class="b b-sm b-x shrink-0">Sair</button></header>' +
+      (S.aba === 'geral' ? '<div class="mb-5"><p class="eyebrow">Central do personal</p><h1 class="display text-3xl sm:text-4xl font-black mt-1">Decisão técnica em primeiro plano.</h1><p class="muted mt-2 max-w-2xl">Alunos que precisam de você, anamneses, dores relatadas no check-in e mensalidades.</p></div>' : '') +
       (DEMO ? '<div class="bg-orange-500 text-zinc-950 text-xs font-black rounded-xl p-2 mb-4 text-center">VERSÃO DE TESTE · alunos de exemplo, nada é salvo de verdade</div>' : '') +
       '<nav class="flex gap-1 mb-4"><button data-aba="geral" class="tab ' + (S.aba === 'geral' ? 'on' : '') + '">Visão geral</button>' +
       '<button data-aba="alunos" class="tab ' + (S.aba === 'alunos' ? 'on' : '') + '">Alunos (' + S.alunos.length + ')' + (pend ? ' · ' + pend + ' novo' + (pend > 1 ? 's' : '') : '') + '</button>' +
@@ -578,7 +684,7 @@
   }
 
   function ligar() {
-    liga('bSair', async function () { if (sb) await sb.auth.signOut(); S.tela = 'login'; S.alunoSel = null; render(); });
+    liga('bSair', async function () { if (sb) await sb.auth.signOut(); S.tela = 'login'; S.modo = 'entrar'; S.alunoSel = null; render(); });
     liga('bAtualizar', async function () { await carregarTudo(); if (S.alunoSel) { S.alunoSel = porId(S.alunoSel.id); if (S.alunoSel) await carregarAluno(S.alunoSel.id); } render(); toast('Atualizado.'); });
     todos('[data-aba]', function (b) { b.onclick = function () { S.aba = b.getAttribute('data-aba'); S.alunoSel = null; render(); }; });
     todos('[data-abrir]', function (el) { el.onclick = function (ev) { if (ev.target.closest('[data-liberar]') || ev.target.closest('a')) return; abrirAluno(el.getAttribute('data-abrir'), el.getAttribute('data-sub')); }; });
@@ -658,7 +764,10 @@
 
   (async function () {
     if (!DEMO) {
+      var recuperando = /type=recovery/.test(location.hash);
+      sb.auth.onAuthStateChange(function (ev) { if (ev === 'PASSWORD_RECOVERY') { S.tela = 'login'; S.modo = 'nova'; render(); } });
       var s = await sb.auth.getSession();
+      if (recuperando) { S.modo = 'nova'; return render(); }
       if (s.data && s.data.session) { var adm = await sb.rpc('is_admin'); if (adm.data) return abrirPainel(); }
     }
     render();
